@@ -61,6 +61,7 @@
   ];
   const multQ = pairQ(MULT), unlikeQ = pairQ(UNLIKE);
 
+  Shelly.reg("fractions", "addfrac", addQ, wholeQ, multQ, unlikeQ);
   Shelly.add({
     id: "addfrac", group: "addf", order: 4, emoji: "➕", title: "Adding Fractions", badge: "Fraction Adder",
     blurb: "Add fractions with blocks — even different bottoms like ½ + ⅓ = ⅚ (up to tenths).",
@@ -72,7 +73,7 @@
         el.innerHTML = `<h1>Adding Pieces ➕</h1>
           <p>Pick a piece size, then add pieces together.</p>
           <div class="tools" id="ds"></div><div id="st"></div>
-          <p class="center label" id="prog">Make 3 different sums: 0 / 3</p>`;
+          <div id="prog" data-label="Make 3 different sums" data-total="3"></div>`;
         const clamp = (v, k) => {
           v.a = Math.max(1, v.a); v.b = Math.max(1, v.b);
           while (v.a + v.b > v.d) { if (k === "b" && v.b > 1) v.b--; else if (v.a > 1) v.a--; else v.b--; }
@@ -83,7 +84,7 @@
           <p class="center">Tops add: ${v.a} + ${v.b} = <b>${v.a + v.b}</b>. The bottom stays <b>${v.d}</b>.</p>`;
         const changed = (v) => {
           seen.add(`${v.a},${v.b},${v.d}`);
-          el.querySelector("#prog").textContent = `Make 3 different sums: ${Math.min(3, seen.size)} / 3`;
+          Shelly.prog(el, Math.min(3, seen.size), 3, "Make 3 different sums");
           if (seen.size >= 3) { say("You've got it: same-size pieces, so add the tops and keep the bottom! ⭐"); api.complete(); }
         };
         st = Shelly.stepper(el.querySelector("#st"), [{ key: "a", label: "Purple pieces", cls: "bot-c" }, { key: "b", label: "Pink pieces", cls: "top-c" }], vals, clamp, changed, render);
@@ -118,7 +119,7 @@
         say("Here's the big trick: cut both fractions into the <b>same size pieces</b>, then add. Try the examples!");
         const sets = [[1, 2, 1, 3], [1, 2, 1, 5], [1, 2, 2, 5], [2, 3, 1, 6], [1, 4, 3, 8]], seen = new Set();
         el.innerHTML = `<h1>Common Pieces 🧩</h1><div class="tools" id="tl"></div><div id="ex"></div>
-          <p class="center label" id="prog">Try 3 examples: 0 / 3</p>`;
+          <div id="prog" data-label="Try 3 examples" data-total="3"></div>`;
         const draw = (i) => {
           const [a, b, c, d] = sets[i], u = unlike(a, b, c, d);
           el.querySelector("#ex").innerHTML = `
@@ -131,7 +132,7 @@
         el.querySelector("#tl").innerHTML = sets.map((s, i) => `<button class="btn chip choice" data-i="${i}">${s[0]}/${s[1]} + ${s[2]}/${s[3]}</button>`).join("");
         el.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => {
           seen.add(b.dataset.i); draw(+b.dataset.i); hop();
-          el.querySelector("#prog").textContent = `Try 3 examples: ${Math.min(3, seen.size)} / 3`;
+          Shelly.prog(el, Math.min(3, seen.size), 3, "Try 3 examples");
           if (seen.size >= 3) { say("Same-size pieces first, then add. That's how ½ + ⅓ = ⅚! 🎉"); api.complete(); }
         }));
         draw(0);

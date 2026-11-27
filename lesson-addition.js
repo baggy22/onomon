@@ -39,6 +39,7 @@
     return { prompt: `Show <b>${a} + ${b}</b> with blocks: ${a} purple and ${b} pink.`, kind: "blocks", a, b };
   };
 
+  Shelly.reg("little", "addition", countQ, tenQ, missQ);
   Shelly.add({
     id: "addition", group: "little", order: 13, emoji: "🧱", title: "Adding with Blocks", badge: "Block Builder",
     blurb: "Add numbers up to 10 using blocks you can build.",
@@ -48,10 +49,10 @@
         const seen = new Set();
         el.innerHTML = `<h1>Block Playground 🧱</h1>
           <p>Adding means putting groups together to find <b>how many in all</b>. The frame holds up to <b>10</b>.</p>
-          <div id="bb"></div><p class="center label" id="prog">Make 4 different sums: 0 / 4</p>`;
+          <div id="bb"></div><div id="prog" data-label="Make 4 different sums" data-total="4"></div>`;
         Shelly.blocksBuilder(el.querySelector("#bb"), (v) => {
           if (v.a > 0 && v.b > 0) seen.add(`${v.a}+${v.b}`);
-          el.querySelector("#prog").textContent = `Make 4 different sums: ${Math.min(4, seen.size)} / 4`;
+          Shelly.prog(el, Math.min(4, seen.size), 4, "Make 4 different sums");
           if (seen.size >= 4) { say("You're a block builder! Every sum just counts all the blocks together. ⭐"); api.complete(); }
         });
       },

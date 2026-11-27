@@ -45,6 +45,7 @@
     };
   };
 
+  Shelly.reg("fractions", "equal", fillQ, sameQ);
   Shelly.add({
     id: "equal", group: "learn", order: 3, emoji: "⚖️", title: "Equal Fractions", badge: "Equal Explorer",
     blurb: "See why 1/2 = 2/4 = 4/8 using blocks you can cut smaller.",
@@ -57,12 +58,12 @@
           <p>Start with ${frac(1, 2)}. Cut each piece into <b>smaller equal pieces</b> — the coloured part stays exactly the same size!</p>
           <div id="eq"></div>
           <div class="row">${[1, 2, 3, 4, 5].map((m) => `<button class="btn choice" data-m="${m}">✂️ ×${m}</button>`).join("")}</div>
-          <p class="center label" id="prog">Try 3 different cuts (not ×1): 0 / 3</p>`;
+          <div id="prog" data-label="Try 3 different cuts (not ×1)" data-total="3"></div>`;
         const draw = (m) => { el.querySelector("#eq").innerHTML = eqBars(1, 2, m); };
         draw(1);
         el.querySelectorAll("[data-m]").forEach((b) => b.addEventListener("click", () => {
           const m = +b.dataset.m; if (m > 1) seen.add(m); draw(m); hop();
-          el.querySelector("#prog").textContent = `Try 3 different cuts (not ×1): ${Math.min(3, seen.size)} / 3`;
+          Shelly.prog(el, Math.min(3, seen.size), 3, "Try 3 different cuts (not ×1)");
           if (m > 1) say(`${frac(1, 2, "sm")} = ${frac(m, 2 * m, "sm")} — same amount of the bar! 🎉`);
           if (seen.size >= 3) api.complete();
         }));
@@ -75,7 +76,7 @@
         el.innerHTML = `<h1>The Secret Rule 🗝️</h1>
           <div class="tools" id="bases"></div><div id="eq"></div>
           <div class="row" id="ms"></div><p class="center" id="rule"></p>
-          <p class="center label" id="prog">Find 4 equal fractions: 0 / 4</p>`;
+          <div id="prog" data-label="Find 4 equal fractions" data-total="4"></div>`;
         const draw = () => {
           const [a, b] = bases[st.bi], maxM = Math.floor(10 / b);
           if (st.m > maxM) st.m = maxM;
@@ -88,7 +89,7 @@
           el.querySelectorAll("[data-b]").forEach((x) => (x.onclick = () => { st.bi = +x.dataset.b; st.m = 1; draw(); }));
           el.querySelectorAll("[data-m]").forEach((x) => (x.onclick = () => {
             st.m = +x.dataset.m; if (st.m > 1) seen.add(`${a}/${b}x${st.m}`);
-            hop(); draw(); el.querySelector("#prog").textContent = `Find 4 equal fractions: ${Math.min(4, seen.size)} / 4`;
+            hop(); draw(); Shelly.prog(el, Math.min(4, seen.size), 4, "Find 4 equal fractions");
             if (seen.size >= 4) { say("You found the secret: multiply top and bottom by the same number and the amount never changes! ⭐"); api.complete(); }
           }));
         };
@@ -101,7 +102,7 @@
         el.innerHTML = `<h1>The Fraction Wall 🧱</h1>
           <div class="tools" id="pk">${picks.map((p, i) => `<button class="btn chip choice" data-i="${i}">${p[0]}/${p[1]}</button>`).join("")}</div>
           <div id="wall" class="stack"></div><p class="center" id="note">Tap a fraction above.</p>
-          <p class="center label" id="prog">Try 3 fractions: 0 / 3</p>`;
+          <div id="prog" data-label="Try 3 fractions" data-total="3"></div>`;
         const draw = (a, b) => {
           const match = [];
           el.querySelector("#wall").innerHTML = rows.map((r) => {
@@ -114,7 +115,7 @@
         draw(0, 1);
         el.querySelectorAll("[data-i]").forEach((x) => x.addEventListener("click", () => {
           const [a, b] = picks[+x.dataset.i]; seen.add(x.dataset.i); draw(a, b); hop();
-          el.querySelector("#prog").textContent = `Try 3 fractions: ${Math.min(3, seen.size)} / 3`;
+          Shelly.prog(el, Math.min(3, seen.size), 3, "Try 3 fractions");
           if (seen.size >= 3) api.complete();
         }));
       },

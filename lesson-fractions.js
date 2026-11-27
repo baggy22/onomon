@@ -50,6 +50,7 @@
     return { prompt: `Colour in ${fracColored(k, n, "mid")}`, kind: "pie", n, target: k };
   };
 
+  Shelly.reg("fractions", "fractions", topBotQ, nameQ, fishQ, compareQ);
   Shelly.add({
     id: "fractions", group: "learn", order: 1, emoji: "🥧", title: "What is a Fraction?", badge: "Fraction Explorer",
     blurb: "Wholes, equal parts, halves, quarters, top & bottom numbers.",
@@ -73,12 +74,12 @@
           <div class="row" id="pv">${pie(1)}</div>
           <p class="center" id="pt"><span class="tag">1 whole</span></p>
           <div class="row">${[2, 3, 4, 6, 8].map((n) => `<button class="btn choice" data-n="${n}">${n}</button>`).join("")}</div>
-          <p class="center label" id="prog">Try 3 different cuts: 0 / 3</p>`;
+          <div id="prog" data-label="Try 3 different cuts" data-total="3"></div>`;
         el.querySelectorAll("[data-n]").forEach((b) => b.addEventListener("click", () => {
           const n = +b.dataset.n; tried.add(n);
           el.querySelector("#pv").innerHTML = pie(n);
           el.querySelector("#pt").innerHTML = `<span class="tag">${n} equal parts</span>`;
-          el.querySelector("#prog").textContent = `Try 3 different cuts: ${Math.min(tried.size, 3)} / 3`;
+          Shelly.prog(el, Math.min(tried.size, 3), 3, "Try 3 different cuts");
           hop();
           if (tried.size >= 3) { say("Wow, so many ways to share! Every piece is the same size. That's what makes it fair. ⭐"); api.complete(); }
         }));

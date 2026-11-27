@@ -26,9 +26,12 @@
   const TRACKS = {
     little: { emoji: "🐠", title: "Little Explorers", blurb: "Counting, the number line and adding up to 10. Jelly reads aloud!", say: "Let's play with numbers! Pick a lesson.", sets: [{ group: "little" }] },
     fractions: { emoji: "🥧", title: "Fraction Adventures", blurb: "Learn what fractions are, then learn to add them.", say: "Let's explore fractions! Start with the first set.",
-      sets: [{ group: "learn", title: "1 · Learning about fractions" }, { group: "addf", title: "2 · Adding fractions" }] },
+      sets: [{ group: "learn", title: "1 · Learning about fractions" }, { group: "addf", title: "2 · Adding fractions" }, { group: "revf", title: "3 · Revision" }] },
+    numbers: { emoji: "🐙", title: "Number Adventures", blurb: "Place value, adding and subtracting big numbers, and multiplication.", say: "Let's work with big numbers! Start with the first set.",
+      sets: [{ group: "num", title: "1 · Place value, adding & subtracting" }, { group: "mul", title: "2 · Multiplication" }, { group: "revn", title: "3 · Revision" }] },
   };
-  const trackOf = (L) => (L.group === "little" ? "little" : "fractions");
+  const GROUP_TRACK = { little: "little", learn: "fractions", addf: "fractions", revf: "fractions", num: "numbers", mul: "numbers", revn: "numbers" };
+  const trackOf = (L) => GROUP_TRACK[L.group] || "fractions";
   S.trackOf = trackOf;
 
   /* ---------- fraction & shape html ---------- */
@@ -133,7 +136,17 @@
      question: {prompt, visual, options[], answer, hint, help}
      Right first try => next question gets harder. Wrong => easier, and the
      wrong choice is removed and a visual "help" is shown. */
-  const pips = (level) => `<span class="pips" title="Jelly matches the questions to you">${[0, 1, 2].map((i) => `<i class="${i <= level ? "on" : ""}"></i>`).join("")}</span>`;
+  const LEVELS = ["Easy", "Medium", "Tricky"];
+  const segs = (done, total, curIdx) => `<div class="segs">${Array.from({ length: total }, (_, i) => `<i class="${i < done ? "on" : i === curIdx ? "cur" : ""}"></i>`).join("")}</div>`;
+  // Header for quizzes/builds: "Question 2 of 4" + a real progress bar + (separate) difficulty label
+  S.progHead = (word, idx, total, level) => `<div class="prog2"><div class="pl"><b>${word} ${idx + 1} of ${total}</b><span class="lvl" title="Jelly adjusts the difficulty to you">${LEVELS[level]}</span></div>${segs(idx, total, idx)}</div>`;
+  // Explorer counter: S.prog(el, 2, 3, "Try 3 cuts") -> bar with 2 of 3 filled
+  S.prog = (el, n, total, label) => {
+    const p = el.querySelector("#prog"); if (!p) return;
+    n = Math.min(n, total);
+    p.innerHTML = `<div class="prog2"><div class="pl"><b>${label}</b><span>${n} of ${total}${n >= total ? " ✅" : ""}</span></div>${segs(n, total, -1)}</div>`;
+  };
+  S.initProg = (el) => { const p = el.querySelector("#prog[data-total]"); if (p) S.prog(el, 0, +p.dataset.total, p.dataset.label); };
   const BIG = ["YES! Splashtastic! 🌊🎉", "AMAZING! You got it! 🌟", "WOOHOO! That was jelly-fantastic! 🎊", "FANTASTIC! Sea-riously good! 🙌", "BRILLIANT! You're a maths star! ⭐", "HOORAY! Absolutely jelly-licious! 💜", "INCREDIBLE! You're on a roll! 🌈", "SUPER! You nailed it! 🎉", "WOW! You're glowing like a jellyfish! ✨"];
   const POP = ["Yes! 🎉", "Amazing! 🌟", "Woohoo! 🥳", "Brilliant! ✨", "Hooray! 🎊", "Super! 💜"];
   let streak = 0;
@@ -169,36 +182,106 @@
       let wrong = 0;
       el.innerHTML = `
         ${qi === 0 && intro ? intro : ""}
-        <p class="center"><b>Question ${qi + 1} of ${items.length}</b> &nbsp;${pips(level)}</p>
+        ${S.progHead("Question", qi, items.length, level)}
         <p class="center">${q.prompt}</p>
         <div class="row">${q.visual || ""}</div>
+        ${q.steps ? `<div class="row"><button class="btn ghost chip" id="steps">💡 Show me the steps</button></div>` : ""}
         <div class="row" id="help"></div>
-        <div class="row" id="opts">${q.options.map((x, i) => `<button class="btn choice" data-i="${i}">${x}</button>`).join("")}</div>
+        ${q.input
+          ? `<div class="row"><input id="num" class="numin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Your answer"><button class="btn" id="go">Check ✓</button></div>`
+          : `<div class="row" id="opts">${q.options.map((x, i) => `<button class="btn choice" data-i="${i}">${x}</button>`).join("")}</div>`}
         <div class="fb" id="fb"></div>
         <div class="row" id="after"></div>`;
-      el.querySelectorAll(".choice").forEach((b) => b.addEventListener("click", () => {
-        if (+b.dataset.i === q.answer) {
-          b.classList.add("right");
-          el.querySelectorAll(".choice").forEach((x) => (x.disabled = true));
-          let m;
-          if (wrong === 0) { level = Math.min(2, level + 1); m = S.cheer(true); if (level === 2) { m += " Ready for trickier ones? 😎"; S.say(m); } }
-          else m = S.cheer(false);
-          $("#fb", el).className = "fb good"; $("#fb", el).innerHTML = m;
-          if (qi < items.length - 1) {
-            $("#after", el).innerHTML = `<button class="btn" id="nq">Next question</button>`;
-            $("#nq").onclick = () => { qi++; show(); };
-          } else (o.onDone || api.complete)();
-        } else {
-          b.classList.add("wrong"); b.disabled = true;
-          if (wrong === 0) level = Math.max(0, level - 1);
-          wrong++;
-          const hm = (q.hint || "Not quite — look again!") + (wrong === 1 ? " I'll make the next ones a little easier. 💪" : "");
-          S.say(hm); $("#fb", el).className = "fb bad"; $("#fb", el).innerHTML = "Not yet! " + hm;
-          if (q.help) $("#help", el).innerHTML = `<div class="helpbox">${q.help}</div>`;
-        }
-      }));
+      const showSteps = (title) => { $("#help", el).innerHTML = `<div class="helpbox"><b>${title}</b>${q.steps}</div>`; };
+      if (q.steps) {
+        $("#steps", el).onclick = () => showSteps("Here's how to solve it:");
+        if (level === 0) showSteps("Here's how to solve it:"); // Easy level: steps are open from the start
+      }
+      const right = () => {
+        if (q.steps && !$("#help", el).innerHTML) showSteps("Here's how it works:");
+        el.querySelectorAll(".choice").forEach((x) => (x.disabled = true));
+        const inp = $("#num", el); if (inp) { inp.disabled = true; $("#go", el).disabled = true; }
+        const cur = el.querySelector(".segs i.cur"); if (cur) cur.className = "on";
+        let m;
+        if (wrong === 0) { level = Math.min(2, level + 1); m = S.cheer(true); if (level === 2) { m += " Ready for trickier ones? 😎"; S.say(m); } }
+        else m = S.cheer(false);
+        $("#fb", el).className = "fb good"; $("#fb", el).innerHTML = m;
+        if (qi < items.length - 1) {
+          $("#after", el).innerHTML = `<button class="btn" id="nq">Next question</button>`;
+          $("#nq").onclick = () => { qi++; show(); };
+        } else (o.onDone || api.complete)();
+      };
+      const bad = () => {
+        if (wrong === 0) level = Math.max(0, level - 1);
+        wrong++;
+        const hm = (q.hint || "Not quite — look again!") + (wrong === 1 ? " I'll make the next ones a little easier. 💪" : "");
+        S.say(hm); $("#fb", el).className = "fb bad"; $("#fb", el).innerHTML = "Not yet! " + hm;
+        if (q.help) $("#help", el).innerHTML = `<div class="helpbox">${q.help}</div>`;
+      };
+      if (q.input) {
+        const inp = $("#num", el), submit = () => {
+          const v = inp.value.trim();
+          if (v === "") { $("#fb", el).className = "fb bad"; $("#fb", el).textContent = "Type your answer first!"; return; }
+          Number(v) === q.answer ? right() : bad();
+        };
+        $("#go", el).onclick = submit;
+        inp.addEventListener("keydown", (ev) => { if (ev.key === "Enter") submit(); });
+        setTimeout(() => { try { inp.focus(); } catch (e) {} }, 50);
+      } else {
+        el.querySelectorAll(".choice").forEach((b) => b.addEventListener("click", () => {
+          if (+b.dataset.i === q.answer) { b.classList.add("right"); right(); }
+          else { b.classList.add("wrong"); b.disabled = true; bad(); }
+        }));
+      }
     };
     show();
+  };
+
+  /* ---------- guided problems: step-by-step with blocks-style working ----------
+     gen(level) => { vert: html, steps: [{prompt, answer, distract:[...], note}] } */
+  S.runGuided = (el, api, gen, n, intro, o = {}) => {
+    let pi = 0, level = o.level ?? 1;
+    const startProblem = () => {
+      const P = gen(level);
+      let si = 0, mistakes = 0;
+      const done = [];
+      const showStep = () => {
+        const st = P.steps[si], op = S.opts(String(st.answer), st.distract.map(String), 3);
+        el.innerHTML = `${pi === 0 && si === 0 && intro ? intro : ""}
+          ${S.progHead("Problem", pi, n, level)}
+          <div class="row">${P.vert}</div>
+          ${done.length ? `<div class="steps">${done.map((d) => `<div>✔ ${d}</div>`).join("")}</div>` : ""}
+          <p class="center"><b>Step ${si + 1} of ${P.steps.length}:</b> ${st.prompt}</p>
+          <div class="row" id="opts">${op.list.map((x, i) => `<button class="btn choice" data-i="${i}">${x}</button>`).join("")}</div>
+          <div class="fb" id="fb"></div><div class="row" id="after"></div>`;
+        el.querySelectorAll(".choice").forEach((b) => b.addEventListener("click", () => {
+          if (+b.dataset.i === op.answer) {
+            b.classList.add("right"); el.querySelectorAll(".choice").forEach((x) => (x.disabled = true));
+            done.push(st.note);
+            if (si < P.steps.length - 1) {
+              $("#fb", el).className = "fb good"; $("#fb", el).textContent = "Yes! " + st.note;
+              $("#after", el).innerHTML = `<button class="btn" id="ns">Next step</button>`;
+              $("#ns").onclick = () => { si++; showStep(); };
+            } else {
+              const cur = el.querySelector(".segs i.cur"); if (cur) cur.className = "on";
+              let m;
+              if (mistakes === 0) { level = Math.min(2, level + 1); m = S.cheer(true); } else m = S.cheer(false);
+              $("#fb", el).className = "fb good"; $("#fb", el).innerHTML = m;
+              if (pi < n - 1) { $("#after", el).innerHTML = `<button class="btn" id="np">Next problem</button>`; $("#np").onclick = () => { pi++; startProblem(); }; }
+              else (o.onDone || api.complete)();
+            }
+          } else {
+            b.classList.add("wrong"); b.disabled = true;
+            if (mistakes === 0) level = Math.max(0, level - 1);
+            mistakes++;
+            const hm = st.hint || "Think about the blocks. Try again!";
+            S.say(hm); $("#fb", el).className = "fb bad"; $("#fb", el).innerHTML = "Not yet! " + hm;
+          }
+        }));
+      };
+      showStep();
+    };
+    startProblem();
   };
 
   /* ---------- widgets ---------- */
@@ -217,14 +300,15 @@
     return { get: () => shaded, number: () => { numbered = true; draw(); } };
   };
   // Generic +/- stepper row. fields: [{key,label,cls}]; limits handled by clamp(values)->values.
+  const stepBtn = (f, d) => `<button class="btn choice sm ${Math.abs(d) > 1 ? "wide" : ""}" data-k="${f.key}" data-d="${d}" aria-label="${d < 0 ? "less" : "more"}">${d < 0 ? "−" : "+"}${Math.abs(d) > 1 ? Math.abs(d) : ""}</button>`;
   S.stepper = (host, fields, vals, clamp, onChange, render) => {
     const draw = () => {
       host.innerHTML = `${render ? `<div class="center">${render(vals)}</div>` : ""}
         <div class="row">${fields.map((f) => `
           <div class="stepper center"><div class="label ${f.cls || ""}">${f.label}</div>
-            <button class="btn choice sm" data-k="${f.key}" data-d="-1" aria-label="less">−</button>
+            ${(f.steps || [-1, 1]).filter((d) => d < 0).map((d) => stepBtn(f, d)).join("")}
             <b class="sval">${vals[f.key]}</b>
-            <button class="btn choice sm" data-k="${f.key}" data-d="1" aria-label="more">+</button>
+            ${(f.steps || [-1, 1]).filter((d) => d > 0).map((d) => stepBtn(f, d)).join("")}
           </div>`).join("")}</div>`;
       host.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => {
         const next = clamp({ ...vals, [b.dataset.k]: vals[b.dataset.k] + +b.dataset.d }, b.dataset.k);
@@ -283,6 +367,28 @@
       (v, k) => { v.a = Math.max(0, v.a); v.b = Math.max(0, v.b); if (v.a + v.b > 10) v[k] -= v.a + v.b - 10; return v; },
       onChange, (v) => `<div class="emogroups">${S.emojis(v.a, ea)}<b class="plus">+</b>${S.emojis(v.b, eb)}</div><p class="center big-eq">${v.a} + ${v.b} = <b>${v.a + v.b}</b></p>`);
 
+
+  /* ---------- number-adventure helpers ---------- */
+  S.baseTen = (h, t, o, opt = {}) => {
+    const rep_ = (n, cls) => Array.from({ length: n }, () => `<i class="${cls}"></i>`).join("");
+    const col = (n, cls, name) => `<div class="btc"><div class="btg ${cls}s">${rep_(n, cls)}</div><small>${n} ${name}</small></div>`;
+    return `<div class="bt ${opt.cls || ""}">${opt.hundreds === false ? "" : col(h, "b100", "hundred" + (h === 1 ? "" : "s"))}${col(t, "b10", "ten" + (t === 1 ? "" : "s"))}${col(o, "b1", "one" + (o === 1 ? "" : "s"))}</div>`;
+  };
+  S.digits = (n) => ({ h: Math.floor(n / 100), t: Math.floor(n / 10) % 10, o: n % 10 });
+  S.baseTenOf = (n, opt = {}) => { const d = S.digits(n); return S.baseTen(d.h, d.t, d.o, opt); };
+  S.vert = (a, b, op, ans = "?") => `<div class="vert"><div class="vr">${a}</div><div class="vr"><span class="vop">${op}</span>${b}</div><div class="vline"></div><div class="vr vans">${ans}</div></div>`;
+  S.placeBuilder = (host, onChange = () => {}) => {
+    const st = S.stepper(host,
+      [{ key: "h", label: "Hundreds", cls: "bot-c" }, { key: "t", label: "Tens", cls: "top-c" }, { key: "o", label: "Ones", cls: "bot-c" }],
+      { h: 0, t: 0, o: 0 }, (v) => { for (const k of ["h", "t", "o"]) v[k] = Math.max(0, Math.min(9, v[k])); return v; }, onChange,
+      (v) => `${S.baseTen(v.h, v.t, v.o)}<p class="big-eq center">${v.h * 100 + v.t * 10 + v.o}</p>`);
+    return { get: () => { const v = st.get(); return v.h * 100 + v.t * 10 + v.o; } };
+  };
+  // Question-generator registry so Revision lessons can reuse them. S.reg(track, lessonId, ...fns)
+  S.gens = [];
+  S.reg = (track, lesson, ...fns) => fns.forEach((fn) => S.gens.push({ track, lesson, fn }));
+  S.doneCount = (id) => doneOf(id).length;
+
   /* ---------- build tasks (colour a pie/bar, or build with blocks) ----------
      task: {prompt, kind:'pie'|'bar'|'blocks', n, target, a, b, ref}  — items may be functions of level. */
   S.runBuild = (el, api, items, intro, o = {}) => {
@@ -292,17 +398,18 @@
       let wrong = 0, widget;
       el.innerHTML = `
         ${ti === 0 && intro ? intro : ""}
-        <p class="center"><b>Task ${ti + 1} of ${items.length}</b> &nbsp;${pips(level)}</p>
+        ${S.progHead("Task", ti, items.length, level)}
         <p class="center">${t.prompt}</p>
         ${t.ref ? `<div class="stack">${t.ref}</div>` : ""}
         <div id="host" class="row"></div>
         <div id="msg" class="fb"></div>
         <div class="row"><button class="btn" id="chk">Check ✓</button></div>`;
       const host = $("#host", el);
-      const two = t.kind === "blocks" || t.kind === "emojisum", single = t.kind === "count" || t.kind === "line";
+      const two = t.kind === "blocks" || t.kind === "emojisum", single = t.kind === "count" || t.kind === "line" || t.kind === "place";
       if (t.kind === "blocks") widget = S.blocksBuilder(host);
       else if (t.kind === "emojisum") widget = S.emojiAdder(host, t.ea, t.eb);
       else if (t.kind === "count") widget = S.countBuilder(host, t.e);
+      else if (t.kind === "place") widget = S.placeBuilder(host);
       else if (t.kind === "line") widget = S.lineBuilder(host, t.max || 10);
       else widget = S.shadeWidget(host, t.kind, t.n);
       const state = () => (two || single ? widget.get() : widget.get().length);
@@ -311,6 +418,7 @@
         const ok = two ? v.a === t.a && v.b === t.b : v === t.target;
         if (ok) {
           $("#chk", el).disabled = true;
+          { const cur = el.querySelector(".segs i.cur"); if (cur) cur.className = "on"; }
           let m;
           if (wrong === 0) { level = Math.min(2, level + 1); m = S.cheer(true); } else m = S.cheer(false);
           $("#msg", el).className = "fb good"; $("#msg", el).innerHTML = m;
@@ -323,6 +431,7 @@
           if (t.kind === "blocks") msg = `You have ${v.a} purple + ${v.b} pink. We need ${t.a} purple and ${t.b} pink.`;
           else if (t.kind === "emojisum") msg = `You have ${v.a} + ${v.b}. We need ${t.a} in the first group and ${t.b} in the second.`;
           else if (t.kind === "count") msg = v < t.target ? `You have ${v}. Add ${t.target - v} more!` : `You have ${v}. Take away ${v - t.target}!`;
+          else if (t.kind === "place") msg = `You built ${v}. We need ${t.target}: ${Math.floor(t.target / 100)} hundreds, ${Math.floor(t.target / 10) % 10} tens, ${t.target % 10} ones.`;
           else if (t.kind === "line") msg = v < 0 ? "Tap a number on the line first!" : `You tapped ${v}. Look for ${t.target}.`;
           else if (v < t.target) msg = `You've coloured ${v}. We need ${t.target} — colour ${t.target - v} more!`;
           else msg = `You've coloured ${v}, but we need ${t.target}. Tap ${v - t.target} to un-colour!`;
@@ -455,7 +564,7 @@
     if (location.hash === "#/reset") { S.reset(); location.replace(location.pathname + location.search + "#/"); return; }
     const tm = location.hash.match(/^#\/t\/([a-z]+)/);
     if (tm) return trackPage(tm[1]);
-    const m = location.hash.match(/^#\/([a-z]+)\/(\d+)/);
+    const m = location.hash.match(/^#\/([a-z0-9]+)\/(\d+)/);
     const L = m && S.lessons.find((l) => l.id === m[1]);
     if (!L) return home();
     let p = Math.max(1, Math.min(L.pages.length, +m[2]));
@@ -488,6 +597,7 @@
     let loading = true;
     L.pages[p - 1](el, api);
     loading = false;
+    S.initProg(el);
     updateNav();
     window.scrollTo(0, 0);
   }

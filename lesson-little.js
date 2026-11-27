@@ -68,6 +68,9 @@
     return { prompt: `Show <b>${a} + ${b}</b>: ${a} ${ea} and ${b} ${eb}`, kind: "emojisum", ea, eb, a, b }; };
 
   /* ===== lessons ===== */
+  Shelly.reg("little", "count", howManyQ, moreQ, nextQ);
+  Shelly.reg("little", "nline", whereQ, missLineQ, hopQ());
+  Shelly.reg("little", "ladd", countAllQ, hopQ("adds"), addMissQ);
   Shelly.add({
     group: "little", id: "count", order: 10, emoji: "🔢", title: "Counting 1 to 10", badge: "Counting Star",
     blurb: "Tap to count sea friends, put numbers in the tank, more or fewer.",
@@ -78,7 +81,7 @@
         let groups = 0, n, e, count;
         el.innerHTML = `<h1>Let's Count! 🔢</h1><p class="center">Touch each friend to count it.</p>
           <div class="row" id="grp"></div><p class="center big-eq" id="tot"></p><div class="row" id="after"></div>
-          <p class="center label" id="prog">Count 3 groups: 0 / 3</p>`;
+          <div id="prog" data-label="Count 3 groups" data-total="3"></div>`;
         const fresh = () => {
           n = 2 + rand(8); e = seaEmoji(); count = 0;
           el.querySelector("#after").innerHTML = ""; el.querySelector("#tot").textContent = "";
@@ -89,7 +92,7 @@
             speak(String(count)); hop();
             if (count === n) {
               groups++; el.querySelector("#tot").innerHTML = `${n} ${e}!`;
-              el.querySelector("#prog").textContent = `Count 3 groups: ${Math.min(3, groups)} / 3`;
+              Shelly.prog(el, Math.min(3, groups), 3, "Count 3 groups");
               setTimeout(() => say(`There are ${n}! Great counting!`), 700);
               if (groups >= 3) api.complete();
               el.querySelector("#after").innerHTML = `<button class="btn" id="again">Count another group</button>`;
@@ -117,7 +120,7 @@
         let pos = 0; const seen = new Set();
         el.innerHTML = `<h1>Hop Along! 💜</h1><p class="center">Numbers go in order from 0 to 10.</p>
           <div id="nl"></div><div class="row"><button class="btn choice" id="bk">⬅️</button><span class="big-eq" id="at"></span><button class="btn choice" id="fw">➡️</button></div>
-          <p class="center label" id="prog">Visit 5 different numbers: 0 / 5</p>`;
+          <div id="prog" data-label="Visit 5 different numbers" data-total="5"></div>`;
         const draw = () => {
           el.querySelector("#nl").innerHTML = numLine(10, { marker: pos, clickable: true });
           el.querySelector("#at").textContent = pos;
@@ -125,7 +128,7 @@
         };
         const go = (v) => {
           const prev = pos; pos = Math.max(0, Math.min(10, v)); if (pos !== prev) seen.add(pos); draw(); hop(); speak(String(pos));
-          el.querySelector("#prog").textContent = `Visit 5 different numbers: ${Math.min(5, seen.size)} / 5`;
+          Shelly.prog(el, Math.min(5, seen.size), 5, "Visit 5 different numbers");
           if (seen.size >= 5) { api.complete(); }
         };
         el.querySelector("#bk").onclick = () => go(pos - 1);
@@ -147,10 +150,10 @@
       (el, api) => {
         say("Adding means putting groups together! Press plus to add friends to each group.");
         const [ea, eb] = two(), seen = new Set();
-        el.innerHTML = `<h1>Put Together ➕</h1><div id="ad"></div><p class="center label" id="prog">Make 3 different sums: 0 / 3</p>`;
+        el.innerHTML = `<h1>Put Together ➕</h1><div id="ad"></div><div id="prog" data-label="Make 3 different sums" data-total="3"></div>`;
         Shelly.emojiAdder(el.querySelector("#ad"), ea, eb, (v) => {
           if (v.a > 0 && v.b > 0) { seen.add(`${v.a}+${v.b}`); speak(`${v.a} plus ${v.b} is ${v.a + v.b}`); }
-          el.querySelector("#prog").textContent = `Make 3 different sums: ${Math.min(3, seen.size)} / 3`;
+          Shelly.prog(el, Math.min(3, seen.size), 3, "Make 3 different sums");
           if (seen.size >= 3) api.complete();
         });
       },
