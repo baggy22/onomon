@@ -16,7 +16,7 @@
 
       host.innerHTML = `<div class="gstat" id="gs"></div>
         <div class="dashbox"><canvas class="dash" width="${W}" height="${H}"></canvas><div class="gover" id="ov"></div></div>
-        <p class="center label">Tap the screen or press Space to jump</p>`;
+        <button class="jumpbtn" id="jb" aria-label="Jump">⬆️ JUMP<small>tap here, tap the sea, or press Space</small></button>`;
       const cv = host.querySelector("canvas"), ctx = cv.getContext("2d"), ov = host.querySelector("#ov");
 
       /* scenery that exists in every state */
@@ -126,6 +126,11 @@
         last = performance.now(); raf = requestAnimationFrame(frame);
       };
       cv.addEventListener("pointerdown", (e) => { e.preventDefault(); jump(); });
+      const jb = host.querySelector("#jb");
+      jb.addEventListener("pointerdown", (e) => { e.preventDefault(); jump(); jb.classList.add("down"); });
+      ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => jb.addEventListener(ev, () => jb.classList.remove("down")));
+      jb.addEventListener("contextmenu", (e) => e.preventDefault());
+      cv.addEventListener("contextmenu", (e) => e.preventDefault());
       showMenu(`<p class="big-eq">Ready to dash?</p><p>Choose a speed:</p>`);
       draw();
     },
