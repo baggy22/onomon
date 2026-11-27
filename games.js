@@ -4,6 +4,61 @@
   const getBest = (k, dflt) => { try { const v = localStorage.getItem(k); return v === null ? dflt : +v; } catch (e) { return dflt; } };
   const setBest = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) {} };
 
+
+  /* ---------- tiny synthesised sounds (Web Audio, no files) ---------- */
+  const Sfx = (() => {
+    let ctx = null, master = null, bg = null, step = 0, on = true, hidden = null;
+    try { on = localStorage.getItem("shelly-sfx") !== "off"; } catch (e) {}
+    const PENT = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33];
+    let note = 2;
+    const ensure = () => { // must be called from a tap/click so iPad allows sound
+      try {
+        if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.35; master.connect(ctx.destination); }
+        if (ctx.state === "suspended") ctx.resume();
+      } catch (e) { return null; }
+      return ctx;
+    };
+    const tone = (f, dur, { type = "sine", vol = 0.25, to = null, at = 0 } = {}) => {
+      if (!on || !ensure()) return;
+      const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+    };
+    const bgBeat = () => {
+      if (!on || !ctx) return;
+      const bar = step % 8;
+      if (bar % 4 === 0) tone([130.81, 98.0][(step / 4) % 2 | 0], 0.9, { type: "triangle", vol: 0.07 });          // soft bass
+      if (Math.random() < 0.8) { note = Math.max(0, Math.min(PENT.length - 1, note + pickStep())); tone(PENT[note], 0.55, { type: "sine", vol: 0.06 }); } // gentle melody
+      if (Math.random() < 0.18) tone(1200 + Math.random() * 500, 0.12, { type: "sine", vol: 0.035, to: 1800 });        // little bubble blip
+      step++;
+    };
+    const pickStep = () => [-1, 0, 1, 1, -2, 2][Math.floor(Math.random() * 6)];
+    const onVis = () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (bg) ctx.resume(); };
+    return {
+      ensure,
+      isOn: () => on,
+      setOn(v) { on = v; try { localStorage.setItem("shelly-sfx", v ? "on" : "off"); } catch (e) {} if (!v) this.stopBg(); },
+      startBg() { if (!on || bg || !ensure()) return; step = 0; bg = setInterval(bgBeat, 430); document.addEventListener("visibilitychange", onVis); },
+      stopBg() { if (bg) { clearInterval(bg); bg = null; } document.removeEventListener("visibilitychange", onVis); },
+      jump() { tone(330, 0.16, { to: 760, vol: 0.28 }); },
+      pearl() { tone(988, 0.12, { vol: 0.22 }); tone(1480, 0.2, { vol: 0.2, at: 0.08 }); },
+      crash() { tone(240, 0.45, { type: "sawtooth", to: 70, vol: 0.2 }); },
+      win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, { vol: 0.22, at: i * 0.12 })); },
+      flip() { tone(620, 0.07, { type: "triangle", vol: 0.18 }); },
+      match() { tone(784, 0.12, { vol: 0.22 }); tone(1175, 0.22, { vol: 0.2, at: 0.09 }); },
+      nope() { tone(220, 0.18, { type: "triangle", vol: 0.15, to: 170 }); },
+    };
+  })();
+  S.sfx = Sfx;
+  const soundChip = (host, onTurnOn) => {
+    const row = document.createElement("p"); row.className = "center";
+    const b = document.createElement("button"); b.className = "btn ghost chip";
+    const paint = () => { b.textContent = Sfx.isOn() ? "🔊 Sound on" : "🔇 Sound off"; };
+    b.onclick = () => { Sfx.setOn(!Sfx.isOn()); Sfx.ensure(); paint(); if (Sfx.isOn() && onTurnOn) onTurnOn(); };
+    paint(); row.appendChild(b); host.prepend(row);
+  };
+
   /* ---------- Jelly Dash (endless runner, like the Chrome dinosaur) ---------- */
   S.addGame({
     id: "dash", emoji: "🪼", title: "Jelly Dash", desc: "Tap (or press Space) to jump over rocks, coral and crabs. Collect pearls! How far can Jelly swim?",
@@ -11,7 +66,7 @@
       const W = 640, H = 240, GROUND = 190;
       const MODES = { gentle: { name: "🐢 Gentle", v: 4.4, max: 8 }, normal: { name: "🐠 Normal", v: 5.6, max: 10.5 }, speedy: { name: "🦈 Speedy", v: 7, max: 13 } };
       let raf = 0, keyH = null, stopped = false;
-      const stop = () => { stopped = true; cancelAnimationFrame(raf); if (keyH) { window.removeEventListener("keydown", keyH); keyH = null; } };
+      const stop = () => { stopped = true; Sfx.stopBg(); cancelAnimationFrame(raf); if (keyH) { window.removeEventListener("keydown", keyH); keyH = null; } };
       const bestOf = (m) => getBest("shelly-best-dash-" + m, 0);
 
       host.innerHTML = `<div class="gstat" id="gs"></div>
@@ -77,15 +132,15 @@
       const modeButtons = () => Object.entries(MODES).map(([k, m]) => `<button class="btn choice" data-m="${k}">${m.name}</button>`).join("");
       const showMenu = (html) => { ov.style.display = "flex"; ov.innerHTML = `${html}<div class="row">${modeButtons()}</div>`; ov.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => play(b.dataset.m))); updateStats(); };
 
-      const jump = () => { if (state === "run" && J.ground) { J.vy = -12.6; J.ground = false; } };
+      const jump = () => { if (state === "run" && J.ground) { J.vy = -12.6; J.ground = false; Sfx.jump(); } };
       const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
       const end = () => {
-        state = "over"; stop();
+        state = "over"; stop(); Sfx.crash();
         const best = bestOf(mode), isBest = score > best;
         if (isBest) setBest("shelly-best-dash-" + mode, score);
         S.say(isBest ? `NEW BEST! Jelly swam to ${score} points! 🎉` : `Oh no, a bump! Jelly scored ${score}. Try again! 💪`);
-        if (isBest) { S.burst(28); S.hop(); }
+        if (isBest) { S.burst(28); S.hop(); Sfx.win(); }
         draw();
         showMenu(`<p class="big-eq">${isBest ? "🏆 New best! " : ""}${score} points</p><p>Play again?</p>`);
       };
@@ -107,7 +162,7 @@
         }
         if (pearlGap <= 0) { pearls.push({ x: W + 20, y: GROUND - 45 - Math.random() * 60 }); pearlGap = 260 + Math.random() * 300; }
         const jb = { x: J.x + 9, y: J.y - J.h + 6, w: J.w - 18, h: J.h - 12 };
-        for (const p of pearls) if (!p.got && hit(jb, { x: p.x - 9, y: p.y - 9, w: 18, h: 18 })) { p.got = true; pearlPts += 10; }
+        for (const p of pearls) if (!p.got && hit(jb, { x: p.x - 9, y: p.y - 9, w: 18, h: 18 })) { p.got = true; pearlPts += 10; Sfx.pearl(); }
         pearls = pearls.filter((p) => !p.got);
         score = Math.floor(dist / 8) + pearlPts;
         draw();
@@ -120,7 +175,7 @@
         stop(); stopped = false; mode = m; M = MODES[m];
         obs = []; pearls = []; dist = 0; score = 0; pearlPts = 0; speed = M.v; gap = 320; pearlGap = 380; t = 0;
         Object.assign(J, { y: GROUND, vy: 0, ground: true });
-        state = "run"; ov.style.display = "none"; updateStats();
+        state = "run"; ov.style.display = "none"; updateStats(); Sfx.ensure(); Sfx.startBg();
         keyH = (e) => { if (e.code === "Space" || e.code === "ArrowUp") { e.preventDefault(); jump(); } };
         window.addEventListener("keydown", keyH);
         last = performance.now(); raf = requestAnimationFrame(frame);
@@ -133,6 +188,7 @@
       cv.addEventListener("contextmenu", (e) => e.preventDefault());
       showMenu(`<p class="big-eq">Ready to dash?</p><p>Choose a speed:</p>`);
       draw();
+      soundChip(host, () => { if (state === "run") Sfx.startBg(); });
     },
   });
 
@@ -153,25 +209,27 @@
           <div class="memgrid cols${pairs === 4 ? 4 : 4}">${deck.map((e, i) => `<button class="mem" data-i="${i}" aria-label="card">?</button>`).join("")}</div>`;
         host.querySelectorAll(".mem").forEach((c) => c.addEventListener("click", () => {
           if (lock || c.classList.contains("up") || c.classList.contains("done")) return;
+          Sfx.ensure(); Sfx.flip();
           const i = +c.dataset.i; c.classList.add("up"); c.textContent = deck[i];
           if (first === null) { first = c; return; }
           moves++; host.querySelector("#mv").textContent = moves;
           const a = first, b = c; first = null;
           if (deck[+a.dataset.i] === deck[+b.dataset.i]) {
-            a.classList.add("done"); b.classList.add("done"); found++; S.hop();
+            a.classList.add("done"); b.classList.add("done"); found++; S.hop(); Sfx.match();
             if (found === pairs) {
               const isBest = !best || moves < best; if (isBest) setBest(key, moves);
-              S.burst(28); S.say(`You found them all in ${moves} moves! ${isBest ? "New best! 🏆" : "🎉"}`);
+              S.burst(28); setTimeout(Sfx.win, 300); S.say(`You found them all in ${moves} moves! ${isBest ? "New best! 🏆" : "🎉"}`);
               host.insertAdjacentHTML("beforeend", `<p class="big-eq center">All matched in ${moves} moves! ${isBest ? "🏆 New best!" : ""}</p><div class="row"><button class="btn" id="again">▶ Play again</button></div>`);
               host.querySelector("#again").onclick = choose;
             }
           } else {
-            lock = true;
+            lock = true; setTimeout(Sfx.nope, 250);
             setTimeout(() => { [a, b].forEach((x) => { x.classList.remove("up"); x.textContent = "?"; }); lock = false; }, 800);
           }
         }));
       };
       choose();
+      soundChip(host);
     },
   });
 })();

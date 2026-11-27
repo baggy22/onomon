@@ -39,6 +39,23 @@
   S.games = [];
   S.addGame = (g) => S.games.push(g);
   const lessonsDone = () => S.lessons.filter((L) => doneOf(L.id).length >= L.pages.length).length;
+  /* ---- game-time limit: each game gets at most 5 minutes in any rolling hour (10 minutes across both games) ---- */
+  const PLAY_LIMIT = 5 * 60 * 1000, PLAY_WINDOW = 60 * 60 * 1000, PLAY_KEY = "shelly-play-v2";
+  const ledger = () => { try { return (JSON.parse(localStorage.getItem(PLAY_KEY)) || []).filter((s) => Date.now() - s.t < PLAY_WINDOW); } catch (e) { return []; } };
+  const forGame = (id) => ledger().filter((s) => s.g === id);
+  const addPlay = (id, ms) => {
+    const l = ledger(), last = l.filter((s) => s.g === id).pop();
+    if (last && Date.now() - last.t < 2500) { last.t = Date.now(); last.ms += ms; } else l.push({ g: id, t: Date.now(), ms });
+    try { localStorage.setItem(PLAY_KEY, JSON.stringify(l)); } catch (e) {}
+  };
+  const gameLeft = (id) => Math.max(0, PLAY_LIMIT - forGame(id).reduce((a, s) => a + s.ms, 0));
+  const waitMs = (id) => { // how long until some time frees up for this game
+    const l = forGame(id).sort((a, b) => a.t - b.t); let used = l.reduce((a, s) => a + s.ms, 0);
+    for (const s of l) { used -= s.ms; if (used < PLAY_LIMIT) return Math.max(0, s.t + PLAY_WINDOW - Date.now()); }
+    return 0;
+  };
+  const fmt = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  S.gameLeft = gameLeft;
   S.nextGameId = () => (S.games.length ? S.games[lessonsDone() % S.games.length].id : "");
 
   /* ---------- fraction & shape html ---------- */
@@ -533,7 +550,8 @@
       }).join("")}</div>
       <h2 class="setname">🎮 Game Corner</h2>
       ${lessonsDone() > 0
-        ? `<div class="gamerow">${S.games.map((g) => `<a class="gcard" href="#/play/${g.id}"><span>${g.emoji}</span><b>${g.title}</b></a>`).join("")}</div>`
+        ? `<div class="gamerow">${S.games.map((g) => `<a class="gcard" href="#/play/${g.id}"><span>${g.emoji}</span><b>${g.title}</b>
+            <small>${gameLeft(g.id) > 0 ? `⏱ ${fmt(gameLeft(g.id))} left this hour` : `⏳ back in ~${Math.ceil(waitMs(g.id) / 60000)} min`}</small></a>`).join("")}</div>`
         : `<p class="center label">🔒 Finish a whole lesson to unlock games!</p>`}
       <details class="settings"><summary>⚙️ Settings</summary>
         <div class="voicebox center"><label for="vsel" class="label">🔊 Jelly's voice:</label> <select id="vsel"></select> <button class="btn ghost chip" id="vtest">▶ Test</button></div>
@@ -554,11 +572,43 @@
     const G = S.games.find((g) => g.id === id);
     if (!G) return home();
     enterMenu(false);
-    S.say("Game time! You earned it! 🎉");
+    const nolimit = /nolimit/.test(location.hash); // testing only: #/play/dash?nolimit
+    const timeUp = () => {
+      const m = Math.max(1, Math.ceil(waitMs(id) / 60000)), alt = other && gameLeft(other.id) > 0;
+      return `<div class="timeup center"><div class="stars">🌙</div><h1>${G.title} time is up for now!</h1>
+        <p>You can play ${G.title} again in about <b>${m} minute${m === 1 ? "" : "s"}</b>. ${alt ? `But you still have time for <b>${other.title}</b>!` : "Let's learn something fun!"}</p>
+        <p>${alt ? `<a class="btn" href="#/play/${other.id}">${other.emoji} Play ${other.title}</a> ` : ""}<a class="btn ghost" href="#/">📚 Back to books</a></p></div>`;
+    };
     const other = S.games.find((g) => g.id !== id);
-    $("#page").innerHTML = `<p><a class="backlink" href="#/">← All books</a></p><h1>${G.emoji} ${G.title}</h1><p class="center">${G.desc}</p><div id="game"></div>
-      ${other ? `<p class="center"><a class="btn ghost" href="#/play/${other.id}">${other.emoji} Try ${other.title}</a></p>` : ""}`;
-    G.start($("#game"));
+    const otherOk = other && gameLeft(other.id) > 0;
+    if (!nolimit && gameLeft(id) <= 0) {
+      S.say(otherOk ? `That's all the ${G.title} time for now! You can still play ${other.title}! 💜` : "That's all the game time for now! Let's do some learning, then play again later. 💜");
+      $("#page").innerHTML = `<p><a class="backlink" href="#/">← All books</a></p>${timeUp()}`;
+      return;
+    }
+    S.say("Game time! You earned it! 🎉");
+    $("#page").innerHTML = `<p><a class="backlink" href="#/">← All books</a></p><h1>${G.emoji} ${G.title}</h1><p class="center">${G.desc}</p>
+      <div class="gtime" id="gt"></div><div id="game"></div>
+      ${other ? `<p class="center"><a class="btn ghost" href="#/play/${other.id}${nolimit ? "?nolimit" : ""}">${other.emoji} Try ${other.title}</a></p>` : ""}`;
+    const gt = $("#gt"), gameEl = $("#game");
+    G.start(gameEl);
+    let last = Date.now(), warned = false;
+    const paint = () => { const left = gameLeft(id); gt.innerHTML = nolimit ? "⏱ Testing mode: no limit" : `⏱ ${G.title} time left this hour: <b>${fmt(left)}</b>`; gt.classList.toggle("low", !nolimit && left <= 60000); };
+    paint();
+    const iv = setInterval(() => {
+      if (!document.body.contains(gt)) { clearInterval(iv); return; }
+      const now = Date.now(), el_ = Math.min(now - last, 2000); last = now;
+      if (document.hidden) return;
+      if (nolimit) return;
+      addPlay(id, el_);
+      const left = gameLeft(id); paint();
+      if (left <= 30000 && !warned) { warned = true; S.say("30 seconds of game time left! ⏳"); }
+      if (left <= 0) {
+        clearInterval(iv); try { S.sfx && S.sfx.stopBg(); } catch (e) {}
+        const box = document.createElement("div"); box.id = "game"; box.innerHTML = timeUp();
+        gameEl.replaceWith(box); gt.remove(); S.say(`Time's up for ${G.title}! Great playing! 💜`);
+      }
+    }, 1000);
   }
 
   function trackPage(id) {
@@ -584,6 +634,7 @@
   }
 
   function route() {
+    try { S.sfx && S.sfx.stopBg(); } catch (e) {}
     if (location.hash === "#/reset") { S.reset(); location.replace(location.pathname + location.search + "#/"); return; }
     const gm = location.hash.match(/^#\/play\/([a-z0-9]+)/);
     if (gm) return playPage(gm[1]);
@@ -628,7 +679,7 @@
   }
 
   S.reset = () => {
-    try { localStorage.removeItem(STORE); localStorage.removeItem("shelly-fractions-v1"); } catch (e) {}
+    try { localStorage.removeItem(STORE); localStorage.removeItem("shelly-fractions-v1"); localStorage.removeItem(PLAY_KEY); localStorage.removeItem("shelly-play-v1"); } catch (e) {}
     state = { done: {} };
   };
 
