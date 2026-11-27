@@ -51,7 +51,7 @@
   };
 
   Shelly.add({
-    id: "fractions", order: 1, emoji: "🥧", title: "What is a Fraction?", badge: "Fraction Explorer",
+    id: "fractions", group: "learn", order: 1, emoji: "🥧", title: "What is a Fraction?", badge: "Fraction Explorer",
     blurb: "Wholes, equal parts, halves, quarters, top & bottom numbers.",
     pages: [
       // 1 — whole

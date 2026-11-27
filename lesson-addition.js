@@ -40,7 +40,7 @@
   };
 
   Shelly.add({
-    id: "addition", order: 2, emoji: "🧱", title: "Adding with Blocks", badge: "Block Builder",
+    id: "addition", group: "little", order: 13, emoji: "🧱", title: "Adding with Blocks", badge: "Block Builder",
     blurb: "Add numbers up to 10 using blocks you can build.",
     pages: [
       (el, api) => {

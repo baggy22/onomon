@@ -197,3 +197,16 @@ body.little .emo .e { font-size: 2.7rem; }
 .donebar .stars { font-size: 2rem; }
 .voicebox { margin: 10px 0; }
 .voicebox select { font: inherit; font-size: .95rem; padding: 6px 8px; border-radius: 10px; border: 2px solid #cdbdea; background: #fff; color: var(--ink); max-width: 100%; }
+
+/* menus */
+.tracks { display: grid; gap: 16px; margin: 14px 0; }
+.tcard { display: flex; gap: 16px; align-items: center; padding: 20px; border-radius: 22px; background: var(--foam); text-decoration: none; color: var(--ink); box-shadow: 0 5px 0 #cdbdea; }
+.tcard:hover { transform: translateY(-2px); filter: brightness(1.03); }
+.temoji { font-size: 3.4rem; }
+.tcard .lbody b { font-size: 1.5rem; }
+.tcard .lbody span { font-size: 1.1rem; }
+.setname { margin: 18px 0 8px; font-size: 1.25rem; color: var(--deep); }
+.backlink { color: var(--deep); font-weight: 800; text-decoration: none; }
+.lcard.next { box-shadow: 0 4px 0 var(--shade), 0 0 0 3px var(--shade); }
+.settings { margin-top: 22px; color: var(--ink); }
+.settings summary { cursor: pointer; font-weight: 800; color: var(--deep); opacity: .8; }

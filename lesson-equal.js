@@ -46,7 +46,7 @@
   };
 
   Shelly.add({
-    id: "equal", order: 3, emoji: "⚖️", title: "Equal Fractions", badge: "Equal Explorer",
+    id: "equal", group: "learn", order: 3, emoji: "⚖️", title: "Equal Fractions", badge: "Equal Explorer",
     blurb: "See why 1/2 = 2/4 = 4/8 using blocks you can cut smaller.",
     pages: [
       // 1 — cut it smaller

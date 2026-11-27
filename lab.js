@@ -5,7 +5,7 @@
   const TARGETS = [[1, 2], [3, 4], [2, 3], [5, 6], [3, 8], [2, 5], [7, 10], [1, 3]];
 
   Shelly.add({
-    id: "lab", order: 5, emoji: "🧪", title: "Fraction Lab", badge: "Lab Scientist",
+    id: "lab", group: "addf", order: 5, emoji: "🧪", title: "Fraction Lab", badge: "Lab Scientist",
     blurb: "Free play! Build bars, spot equal fractions, add them up, take on challenges.",
     pages: [(el, api) => {
       say("Welcome to the Fraction Lab! Add bars, colour them in, and see what Jelly discovers. 🧪");

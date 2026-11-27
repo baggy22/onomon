@@ -62,7 +62,7 @@
   const multQ = pairQ(MULT), unlikeQ = pairQ(UNLIKE);
 
   Shelly.add({
-    id: "addfrac", order: 4, emoji: "➕", title: "Adding Fractions", badge: "Fraction Adder",
+    id: "addfrac", group: "addf", order: 4, emoji: "➕", title: "Adding Fractions", badge: "Fraction Adder",
     blurb: "Add fractions with blocks — even different bottoms like ½ + ⅓ = ⅚ (up to tenths).",
     pages: [
       // 1 — same-size pieces explorer
