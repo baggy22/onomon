@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jelly's Math Reef</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css?v=8">
+</head>
+<body>
+  <div class="bubbles" aria-hidden="true"></div>
+  <header>
+    <a class="brand" href="#/"><img src="icon.svg" alt="" class="logo"> Jelly's Math Reef</a>
+    <button id="snd" class="btn ghost chip" aria-label="Toggle read aloud"></button>
+  </header>
+
+  <nav id="dots" aria-label="Progress"></nav>
+
+  <main>
+    <section class="mascot-row">
+      <div id="mascot"></div>
+      <div id="bubble" class="speech" aria-live="polite"></div>
+    </section>
+    <section id="page" class="card"></section>
+  </main>
+
+  <footer>
+    <button id="back" class="btn ghost">← Back</button>
+    <span id="counter"></span>
+    <button id="next" class="btn">Next →</button>
+  </footer>
+
+  <script src="core.js?v=8"></script>
+  <script src="lesson-fractions.js?v=8"></script>
+  <script src="lesson-addition.js?v=8"></script>
+  <script src="lesson-equal.js?v=8"></script>
+  <script src="lesson-addfractions.js?v=8"></script>
+  <script src="lesson-little.js?v=8"></script>
+  <script src="lab.js?v=8"></script>
+  <script>Shelly.start();</script>
+</body>
+</html>
