@@ -54,12 +54,12 @@
     return { prompt: `<span class="seq">? × ${t} = ${p}</span>`, options: w.list, answer: w.answer,
       hint: `How many groups of ${t} make ${p}? Count up in ${t}s.`, help: `<p>Count in ${t}s: ${Array.from({ length: f }, (_, i) => t * (i + 1)).join(", ")}. That took <b>${f}</b> jumps.</p>` };
   };
-  Shelly.reg("numbers", "mult", groupsQ, arrayQ, repAddQ, wordMulQ);
-  Shelly.reg("numbers", "tables", timesQ(false), timesQ(true), missFactorQ);
+  Shelly.reg("mult", "mult", groupsQ, arrayQ, repAddQ, wordMulQ);
+  Shelly.reg("mult", "tables", timesQ(false), timesQ(true), missFactorQ);
 
   /* ---------- lessons ---------- */
   Shelly.add({
-    id: "mult", group: "mul", order: 30, emoji: "✖️", title: "Multiplication", badge: "Multiplication Master",
+    id: "mult", group: "mul", order: 30, emoji: "🐡", title: "Multiplication", badge: "Multiplication Master",
     blurb: "Equal groups, arrays and repeated adding — what × really means.",
     pages: [
       // 1 — equal groups
@@ -91,7 +91,7 @@
   });
 
   Shelly.add({
-    id: "tables", group: "mul", order: 31, emoji: "🔢", title: "Times Tables", badge: "Times Table Champion",
+    id: "tables", group: "mul", order: 31, emoji: "🐬", title: "Times Tables", badge: "Times Table Champion",
     blurb: "Learn the 2, 3, 4, 5, 6, 7, 8, 9 and 10 times tables.",
     pages: [
       (el, api) => {

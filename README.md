@@ -5,7 +5,12 @@ A small static maths tutor with a jellyfish mascot. Plain HTML, CSS and JS, with
 ## Lessons
 **Little Explorers**: Counting 1 to 10, The Number Line, Adding up to 10, Adding with Blocks, Revision (Jelly reads aloud).
 **Fraction Adventures**: (1) What is a Fraction?, Equal Fractions; (2) Adding Fractions (denominators up to 10), Fraction Lab; (3) Revision.
-**Number Adventures**: (1) Place Value, Adding and Subtracting 2- and 3-digit numbers with base-ten blocks and trading, (2) Multiplication, Times Tables, (3) Revision.
+**Number Adventures**: Place Value, Adding and Subtracting 2- and 3-digit numbers with base-ten blocks and trading, Revision.
+**Multiplication Masters**: Multiplication (groups, arrays), Times Tables, Revision.
+
+Each of these is a "book" chosen on the first screen.
+
+**Game Corner**: finishing a whole lesson unlocks two mini-games, Jelly Dash (a sea-themed endless runner, like the Chrome dinosaur) and Sea Memory. Direct links: `#/play/dash`, `#/play/memory`.
 
 Add and subtract questions have a "Show me the steps" button, and step-by-step guided problems. Revision lessons mix questions from the lessons a child has started.
 

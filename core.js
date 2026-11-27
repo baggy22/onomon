@@ -25,14 +25,21 @@
   // Two tracks on the first screen; the fraction track has two sets.
   const TRACKS = {
     little: { emoji: "🐠", title: "Little Explorers", blurb: "Counting, the number line and adding up to 10. Jelly reads aloud!", say: "Let's play with numbers! Pick a lesson.", sets: [{ group: "little" }] },
+    numbers: { emoji: "🐙", title: "Number Adventures", blurb: "Place value, and adding and subtracting big numbers.", say: "Let's work with big numbers! Start with the first set.",
+      sets: [{ group: "num", title: "1 · Place value, adding & subtracting" }, { group: "revn", title: "2 · Revision" }] },
+    mult: { emoji: "🦀", title: "Multiplication Masters", blurb: "Equal groups, arrays and the times tables.", say: "Let's become multiplication masters! Start with the first lesson.",
+      sets: [{ group: "mul", title: "1 · Multiplication" }, { group: "revm", title: "2 · Revision" }] },
     fractions: { emoji: "🥧", title: "Fraction Adventures", blurb: "Learn what fractions are, then learn to add them.", say: "Let's explore fractions! Start with the first set.",
       sets: [{ group: "learn", title: "1 · Learning about fractions" }, { group: "addf", title: "2 · Adding fractions" }, { group: "revf", title: "3 · Revision" }] },
-    numbers: { emoji: "🐙", title: "Number Adventures", blurb: "Place value, adding and subtracting big numbers, and multiplication.", say: "Let's work with big numbers! Start with the first set.",
-      sets: [{ group: "num", title: "1 · Place value, adding & subtracting" }, { group: "mul", title: "2 · Multiplication" }, { group: "revn", title: "3 · Revision" }] },
   };
-  const GROUP_TRACK = { little: "little", learn: "fractions", addf: "fractions", revf: "fractions", num: "numbers", mul: "numbers", revn: "numbers" };
+  const GROUP_TRACK = { little: "little", learn: "fractions", addf: "fractions", revf: "fractions", num: "numbers", mul: "mult", revm: "mult", revn: "numbers" };
   const trackOf = (L) => GROUP_TRACK[L.group] || "fractions";
   S.trackOf = trackOf;
+  // Mini-games: unlocked by finishing a lesson (every page done). Direct links always work, so you can test them.
+  S.games = [];
+  S.addGame = (g) => S.games.push(g);
+  const lessonsDone = () => S.lessons.filter((L) => doneOf(L.id).length >= L.pages.length).length;
+  S.nextGameId = () => (S.games.length ? S.games[lessonsDone() % S.games.length].id : "");
 
   /* ---------- fraction & shape html ---------- */
   S.frac = (n, d, cls = "mid") => `<span class="frac ${cls}"><span class="n">${n}</span><span class="d">${d}</span></span>`;
@@ -447,13 +454,14 @@
 
   /* ---------- celebration ---------- */
   S.celebrate = (el, lesson, text) => {
-    S.say(`YOU DID IT! 🎉 ${lesson.title} complete! I'm so proud of you!`);
+    S.say(`YOU DID IT! 🎉 ${lesson.title} complete! I'm so proud of you! You unlocked a game! 🎮`);
     const idx = S.lessons.indexOf(lesson), next = S.lessons.slice(idx + 1).find((l) => trackOf(l) === trackOf(lesson));
     const box = document.createElement("div");
     box.className = "center";
     box.innerHTML = `<div class="stars">⭐⭐⭐</div><h1>${lesson.title} complete!</h1>
       <p>${text || `You earned the <b>${lesson.badge || "Explorer"}</b> badge 🏅`}</p>
       <div class="row"><a class="btn ghost" href="#/t/${trackOf(lesson)}">🏠 All lessons</a>
+      ${S.games.length ? `<a class="btn" href="#/play/${S.nextGameId()}">🎮 Play a game!</a>` : ""}
       ${next ? `<a class="btn" href="#/${next.id}/1">Next: ${next.title} →</a>` : ""}
       ${trackOf(lesson) === "fractions" && lesson.id !== "lab" ? `<a class="btn ghost" href="#/lab/1">🧪 Play in the Lab</a>` : ""}</div>`;
     el.appendChild(box);
@@ -514,8 +522,8 @@
 
   function home() {
     enterMenu(false);
-    S.say("Hi! I'm Jelly the jellyfish! 💜 Who's playing today?");
-    $("#page").innerHTML = `<h1>Who's playing today? 🌊</h1>
+    S.say("Hi! I'm Jelly the jellyfish! 💜 Which book shall we open today?");
+    $("#page").innerHTML = `<h1>Pick a book 📚</h1>
       <div class="tracks">${Object.entries(TRACKS).map(([id, T]) => {
         const { total, done } = trackProgress(id);
         return `<a class="tcard" href="#/t/${id}"><div class="temoji">${T.emoji}</div>
@@ -523,6 +531,10 @@
           <div class="meter"><i style="width:${total ? (done / total) * 100 : 0}%"></i></div>
           <small>${done ? `${done} of ${total} pages done` : "Start here"}</small></div></a>`;
       }).join("")}</div>
+      <h2 class="setname">🎮 Game Corner</h2>
+      ${lessonsDone() > 0
+        ? `<div class="gamerow">${S.games.map((g) => `<a class="gcard" href="#/play/${g.id}"><span>${g.emoji}</span><b>${g.title}</b></a>`).join("")}</div>`
+        : `<p class="center label">🔒 Finish a whole lesson to unlock games!</p>`}
       <details class="settings"><summary>⚙️ Settings</summary>
         <div class="voicebox center"><label for="vsel" class="label">🔊 Jelly's voice:</label> <select id="vsel"></select> <button class="btn ghost chip" id="vtest">▶ Test</button></div>
         <p class="center"><button class="btn ghost chip" id="rst">↺ Start from the beginning</button></p></details>`;
@@ -536,6 +548,17 @@
     $("#vsel").onchange = (ev) => { try { localStorage.setItem("shelly-voice", ev.target.value); } catch (e) {} S.speak("Hi! I'm Jelly. Let's count together: one, two, three!", true); };
     $("#vtest").onclick = () => S.speak("Hi! I'm Jelly. Let's count together: one, two, three!", true);
     $("#rst").onclick = () => { if (confirm("Clear all progress and start from the very first page?")) { S.reset(); home(); } };
+  }
+
+  function playPage(id) {
+    const G = S.games.find((g) => g.id === id);
+    if (!G) return home();
+    enterMenu(false);
+    S.say("Game time! You earned it! 🎉");
+    const other = S.games.find((g) => g.id !== id);
+    $("#page").innerHTML = `<p><a class="backlink" href="#/">← All books</a></p><h1>${G.emoji} ${G.title}</h1><p class="center">${G.desc}</p><div id="game"></div>
+      ${other ? `<p class="center"><a class="btn ghost" href="#/play/${other.id}">${other.emoji} Try ${other.title}</a></p>` : ""}`;
+    G.start($("#game"));
   }
 
   function trackPage(id) {
@@ -553,7 +576,7 @@
           <div class="meter"><i style="width:${(d / n) * 100}%"></i></div>
           <small>${d >= n ? "✅ Done — play again" : d ? `${d} of ${n} pages — keep going` : isNext ? "👉 Start here" : `${n} page${n > 1 ? "s" : ""}`}</small></div></a>`;
     };
-    $("#page").innerHTML = `<p><a class="backlink" href="#/">← Back</a></p><h1>${T.emoji} ${T.title}</h1>` +
+    $("#page").innerHTML = `<p><a class="backlink" href="#/">← All books</a></p><h1>${T.emoji} ${T.title}</h1>` +
       T.sets.map((s) => {
         const ls = S.lessons.filter((l) => l.group === s.group);
         return ls.length ? `${s.title ? `<h2 class="setname">${s.title}</h2>` : ""}<div class="lessons">${ls.map(card).join("")}</div>` : "";
@@ -562,6 +585,8 @@
 
   function route() {
     if (location.hash === "#/reset") { S.reset(); location.replace(location.pathname + location.search + "#/"); return; }
+    const gm = location.hash.match(/^#\/play\/([a-z0-9]+)/);
+    if (gm) return playPage(gm[1]);
     const tm = location.hash.match(/^#\/t\/([a-z]+)/);
     if (tm) return trackPage(tm[1]);
     const m = location.hash.match(/^#\/([a-z0-9]+)\/(\d+)/);

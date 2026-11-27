@@ -20,4 +20,5 @@
   make("little", "revlittle", "little", 14, "Revision");
   make("fractions", "revfrac", "revf", 40, "Fractions Revision");
   make("numbers", "revnum", "revn", 50, "Number Revision");
+  make("mult", "revmult", "revm", 60, "Multiplication Revision");
 })();
