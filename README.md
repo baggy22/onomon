@@ -11,7 +11,7 @@ A small static maths tutor with a jellyfish mascot. Plain HTML, CSS and JS, with
 Each of these is a "book" chosen on the first screen.
 
 **Game Corner**: finishing a whole lesson unlocks two mini-games, Jelly Dash (a sea-themed endless runner, like the Chrome dinosaur) and Sea Memory. Direct links: `#/play/dash`, `#/play/memory` (add `?nolimit` to test without the time limit).
-Games have synthesised sounds (jump, pearl, bump, calm background music) with a mute button, and each game is limited to 5 minutes per rolling hour (10 minutes across both). The limit is stored in the browser and cleared by `#/reset`.
+Games have synthesised sounds (jump, pearl, bump, calm background music) with a mute button, and each game is limited to 10 minutes per rolling hour (20 minutes across both). The limit is stored in the browser and cleared by `#/reset`.
 
 Add and subtract questions have a "Show me the steps" button, and step-by-step guided problems. Revision lessons mix questions from the lessons a child has started.
 

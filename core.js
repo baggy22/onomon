@@ -39,8 +39,8 @@
   S.games = [];
   S.addGame = (g) => S.games.push(g);
   const lessonsDone = () => S.lessons.filter((L) => doneOf(L.id).length >= L.pages.length).length;
-  /* ---- game-time limit: each game gets at most 5 minutes in any rolling hour (10 minutes across both games) ---- */
-  const PLAY_LIMIT = 5 * 60 * 1000, PLAY_WINDOW = 60 * 60 * 1000, PLAY_KEY = "shelly-play-v2";
+  /* ---- game-time limit: each game gets at most 10 minutes in any rolling hour (20 minutes across both games) ---- */
+  const PLAY_LIMIT = 10 * 60 * 1000, PLAY_WINDOW = 60 * 60 * 1000, PLAY_KEY = "shelly-play-v2";
   const ledger = () => { try { return (JSON.parse(localStorage.getItem(PLAY_KEY)) || []).filter((s) => Date.now() - s.t < PLAY_WINDOW); } catch (e) { return []; } };
   const forGame = (id) => ledger().filter((s) => s.g === id);
   const addPlay = (id, ms) => {
