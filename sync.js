@@ -4,7 +4,8 @@
   const S = Shelly, CFG = window.SHELLY_CONFIG || {}, ACCT = "shelly-account";
   const configured = () => !!(CFG.url && CFG.key);
   let acct = null; try { acct = JSON.parse(localStorage.getItem(ACCT)); } catch (e) {}
-  let status = "idle", timer = null, dirty = false, busy = false;
+  let status = "idle", timer = null, dirty = false, busy = false, hello = null;
+  const nice = (u) => u.charAt(0).toUpperCase() + u.slice(1);
 
   const MSG = {
     not_found: "I can't find that name. Tap “I'm new” to make it!",
@@ -61,6 +62,10 @@
       window.addEventListener("online", () => { if (dirty) syncNow(); });
       if (configured() && acct) syncNow().then(() => { if (document.body.classList.contains("home")) S.refresh(); });
     },
+    // Front door: show sign-in first unless signed in or the child chose to play without saving (asked again next visit).
+    needsSignin() { if (!configured() || acct) return false; try { return sessionStorage.getItem("shelly-skip") !== "1"; } catch (e) { return true; } },
+    greeting() { return acct ? `Hi ${nice(acct.u)}! 💜 Welcome back! Which book shall we open today?` : null; },
+    takeHello() { const h = hello; hello = null; return h; },
     touch() { if (!configured() || !acct) return; dirty = true; schedule(); },
     async signOut(silent) {
       if (!acct) return true;
@@ -87,20 +92,23 @@
       S.enterMenu(false);
       const page = document.getElementById("page");
       if (!configured()) { page.innerHTML = `<p><a class="backlink" href="#/">← Back</a></p><h1>👤 Saving isn't switched on yet</h1><p class="center">Progress is saved on this device only.</p>`; return; }
-      S.say("Who's playing? Type your name and your secret number!");
-      page.innerHTML = `<p><a class="backlink" href="#/">← Back</a></p><h1>👤 Who's playing?</h1>
-        <p class="center">Save your progress so you can play on any device.</p>
+      S.say("Hi! I'm Jelly the jellyfish! What's your name? 💜");
+      page.innerHTML = `<p><a class="backlink" href="#/">← Back</a></p><h1>👋 Hi! I'm Jelly. Who's playing?</h1>
+        <p class="center">Tell me your name so I can save your progress and say hello next time.</p>
         <form id="sf" autocomplete="off" class="signin">
           <label>Your name<br><input id="su" class="numin txt" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="a nickname"></label>
           <label>Secret number (4 digits)<br><input id="sp" class="numin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"></label>
           <div class="fb" id="sfb"></div>
           <div class="row"><button class="btn" id="sin" type="submit">✅ Sign in</button><button class="btn ghost" type="button" id="snew">🌟 I'm new — make my name</button></div>
-        </form><p class="center label">Please use a nickname, not a real name.</p>`;
+        </form><p class="center label">Please use a nickname, not a real name.</p>
+        <p class="center"><a href="#/" id="skip" class="label">Play without saving</a></p>`;
+      document.getElementById("skip").onclick = () => { try { sessionStorage.setItem("shelly-skip", "1"); } catch (e) {} };
       const fb = (t) => { const e = document.getElementById("sfb"); e.className = t ? "fb bad" : "fb"; e.textContent = t || ""; };
       const vals = () => ({ u: document.getElementById("su").value.trim().toLowerCase(), p: document.getElementById("sp").value.trim() });
-      const finish = async (u, p, state) => {
+      const finish = async (u, p, state, isNew) => {
         acct = { u, p }; try { localStorage.setItem(ACCT, JSON.stringify(acct)); } catch (e) {}
         if (state) S.merge(state);
+        hello = isNew ? `Nice to meet you, ${nice(u)}! 💜 Which book shall we open first?` : `Hi ${nice(u)}! 💜 Welcome back! Which book shall we open today?`;
         S.cheer(true); setStatus("saving"); await syncNow();
         location.hash = "#/";
       };
@@ -112,10 +120,10 @@
         try {
           if (isNew) {
             const r = await rpc("kid_create", { p_username: u, p_pin: p, p_state: S.snapshot() });
-            if (!r.ok) fb(MSG[r.error] || "Could not make that name."); else await finish(u, p, null);
+            if (!r.ok) fb(MSG[r.error] || "Could not make that name."); else await finish(u, p, null, true);
           } else {
             const r = await rpc("kid_login", { p_username: u, p_pin: p });
-            if (!r.ok) fb(MSG[r.error] || "Could not sign in."); else await finish(u, p, r.state);
+            if (!r.ok) fb(MSG[r.error] || "Could not sign in."); else await finish(u, p, r.state, false);
           }
         } catch (e) { fb("Can't reach the internet right now. Try again in a moment."); }
         const a = document.getElementById("sin"), b = document.getElementById("snew"); if (a) { a.disabled = false; b.disabled = false; }

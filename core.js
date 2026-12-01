@@ -584,7 +584,9 @@
 
   function home() {
     enterMenu(false);
-    S.say("Hi! I'm Jelly the jellyfish! 💜 Which book shall we open today?");
+    const hello = S.sync && S.sync.takeHello && S.sync.takeHello();
+    S.say(hello || (S.sync && S.sync.greeting && S.sync.greeting()) || "Hi! I'm Jelly the jellyfish! 💜 Which book shall we open today?");
+    if (hello && soundOn) S.speak(hello, true); // the sign-in tap lets the browser speak
     $("#page").innerHTML = `${S.sync ? S.sync.cardHtml() : ""}<h1>Pick a book 📚</h1>
       <div class="tracks">${Object.entries(TRACKS).map(([id, T]) => {
         const { total, done } = trackProgress(id);
@@ -682,6 +684,8 @@
   function route() {
     try { S.sfx && S.sfx.stopBg(); } catch (e) {}
     if (location.hash === "#/reset") { S.reset(); location.replace(location.pathname + location.search + "#/"); return; }
+    // Front door: until someone has signed in (or chosen to play without saving) every address leads to sign-in.
+    if (S.sync && S.sync.needsSignin() && !location.hash.startsWith("#/signin")) { location.replace(location.pathname + location.search + "#/signin"); return; }
     if (location.hash.startsWith("#/signin")) return S.sync ? S.sync.signinPage() : home();
     const gm = location.hash.match(/^#\/play\/([a-z0-9]+)/);
     if (gm) return playPage(gm[1]);
