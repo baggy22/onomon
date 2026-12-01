@@ -6,13 +6,13 @@
   <title>Jelly's Math Reef</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
   <div class="bubbles" aria-hidden="true"></div>
   <header>
     <a class="brand" href="#/"><img src="icon.svg" alt="" class="logo"> Jelly's Math Reef</a>
-    <button id="snd" class="btn ghost chip" aria-label="Toggle read aloud"></button>
+    <span class="hdr"><a id="who" class="btn ghost chip" href="#/signin" hidden></a><button id="snd" class="btn ghost chip" aria-label="Toggle read aloud"></button></span>
   </header>
 
   <nav id="dots" aria-label="Progress"></nav>
@@ -31,18 +31,20 @@
     <button id="next" class="btn">Next →</button>
   </footer>
 
-  <script src="core.js?v=22"></script>
-  <script src="lesson-fractions.js?v=22"></script>
-  <script src="lesson-addition.js?v=22"></script>
-  <script src="lesson-equal.js?v=22"></script>
-  <script src="lesson-addfractions.js?v=22"></script>
-  <script src="lesson-little.js?v=22"></script>
-  <script src="lesson-numbers.js?v=22"></script>
-  <script src="lesson-times.js?v=22"></script>
+  <script src="core.js?v=23"></script>
+  <script src="lesson-fractions.js?v=23"></script>
+  <script src="lesson-addition.js?v=23"></script>
+  <script src="lesson-equal.js?v=23"></script>
+  <script src="lesson-addfractions.js?v=23"></script>
+  <script src="lesson-little.js?v=23"></script>
+  <script src="lesson-numbers.js?v=23"></script>
+  <script src="lesson-times.js?v=23"></script>
 
-  <script src="lab.js?v=22"></script>
-  <script src="games.js?v=22"></script>
-  <script src="revision.js?v=22"></script>
-  <script>Shelly.start();</script>
+  <script src="lab.js?v=23"></script>
+  <script src="games.js?v=23"></script>
+  <script src="revision.js?v=23"></script>
+  <script src="config.js?v=23"></script>
+  <script src="sync.js?v=23"></script>
+  <script>Shelly.start(); Shelly.sync && Shelly.sync.init();</script>
 </body>
 </html>

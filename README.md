@@ -24,3 +24,11 @@ Questions adapt: a wrong answer makes the next ones easier and shows a hint, and
 ## Deploy on GitHub Pages
 Repo → Settings → Pages → Source: "Deploy from a branch" → `main` / `(root)`.
 After editing files, bump the `?v=` number on the script and CSS tags in `index.html` so browsers fetch the new versions.
+
+## Saving progress (Supabase)
+Children sign in with a nickname and a 4-digit secret number; one row of state per child is stored in Supabase and merged with what is on the device (progress is never lost). The app keeps working offline and syncs when it can.
+
+- Setup SQL: `supabase/setup.sql` (run once in the Supabase SQL Editor). The table is locked; the public key can only call `kid_login`, `kid_create` and `kid_save`. 8 wrong PINs lock a name for 15 minutes.
+- Connection values (public, safe to commit): `config.js`. Leave empty for local-only mode.
+- Progress worksheet: Supabase Table Editor, views `progress_worksheet` (per child per lesson) and `kid_summary` (per child). Export as CSV if needed.
+- Code: `sync.js` (swap this file to move to another backend, e.g. Cloudflare D1 + a Worker).

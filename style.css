@@ -292,3 +292,11 @@ canvas.dash { touch-action: none; -webkit-touch-callout: none; -webkit-user-sele
 .gtime.low { background: #fdeaf0; color: #a5405a; font-weight: 800; }
 .timeup { padding: 20px 0; }
 .gcard small { font-size: .8rem; font-weight: 700; color: var(--deep); opacity: .85; }
+
+/* account / sign-in */
+.hdr { display: inline-flex; gap: 8px; align-items: center; }
+.acct { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; padding: 10px 14px; margin-bottom: 10px; border-radius: 16px; background: var(--foam); color: var(--deep); font-size: 1.05rem; }
+.acct.good { background: #e3f7ec; color: #2f7a57; }
+.signin { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.signin label { font-weight: 800; color: var(--deep); text-align: center; }
+.numin.txt { width: 260px; font-size: 1.6rem; }

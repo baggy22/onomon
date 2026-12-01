@@ -41,17 +41,22 @@
   const lessonsDone = () => S.lessons.filter((L) => doneOf(L.id).length >= L.pages.length).length;
   /* ---- game-time limit: each game gets at most 10 minutes in any rolling hour (20 minutes across both games) ---- */
   const PLAY_LIMIT = 10 * 60 * 1000, PLAY_WINDOW = 60 * 60 * 1000, PLAY_KEY = "shelly-play-v2";
-  const ledger = () => { try { return (JSON.parse(localStorage.getItem(PLAY_KEY)) || []).filter((s) => Date.now() - s.t < PLAY_WINDOW); } catch (e) { return []; } };
+  const ledger = () => { // entries: {g: game, b: minute number, ms: played in that minute}
+    try { return (JSON.parse(localStorage.getItem(PLAY_KEY)) || []).map((s) => ({ g: s.g, b: s.b != null ? s.b : Math.floor(s.t / 60000), ms: s.ms })).filter((s) => Date.now() - (s.b + 1) * 60000 < PLAY_WINDOW); } catch (e) { return []; }
+  };
   const forGame = (id) => ledger().filter((s) => s.g === id);
   const addPlay = (id, ms) => {
-    const l = ledger(), last = l.filter((s) => s.g === id).pop();
-    if (last && Date.now() - last.t < 2500) { last.t = Date.now(); last.ms += ms; } else l.push({ g: id, t: Date.now(), ms });
-    try { localStorage.setItem(PLAY_KEY, JSON.stringify(l)); } catch (e) {}
+    const l = ledger(), b = Math.floor(Date.now() / 60000);
+    let e = l.find((s) => s.g === id && s.b === b);
+    if (!e) { e = { g: id, b, ms: 0 }; l.push(e); }
+    e.ms = Math.min(60000, e.ms + ms);
+    try { localStorage.setItem(PLAY_KEY, JSON.stringify(l)); } catch (er) {}
+    S.onChange();
   };
   const gameLeft = (id) => Math.max(0, PLAY_LIMIT - forGame(id).reduce((a, s) => a + s.ms, 0));
   const waitMs = (id) => { // how long until some time frees up for this game
-    const l = forGame(id).sort((a, b) => a.t - b.t); let used = l.reduce((a, s) => a + s.ms, 0);
-    for (const s of l) { used -= s.ms; if (used < PLAY_LIMIT) return Math.max(0, s.t + PLAY_WINDOW - Date.now()); }
+    const l = forGame(id).sort((a, b) => a.b - b.b); let used = l.reduce((a, s) => a + s.ms, 0);
+    for (const s of l) { used -= s.ms; if (used < PLAY_LIMIT) return Math.max(0, (s.b + 1) * 60000 + PLAY_WINDOW - Date.now()); }
     return 0;
   };
   const fmt = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
@@ -203,7 +208,7 @@
     let qi = 0, level = o.level ?? 1;
     const show = () => {
       const raw = items[qi], q = typeof raw === "function" ? raw(level) : raw;
-      let wrong = 0;
+      let wrong = 0; const qLevel = level;
       el.innerHTML = `
         ${qi === 0 && intro ? intro : ""}
         ${S.progHead("Question", qi, items.length, level)}
@@ -226,6 +231,7 @@
         el.querySelectorAll(".choice").forEach((x) => (x.disabled = true));
         const inp = $("#num", el); if (inp) { inp.disabled = true; $("#go", el).disabled = true; }
         const cur = el.querySelector(".segs i.cur"); if (cur) cur.className = "on";
+        S.recordAnswer(wrong === 0, qLevel);
         let m;
         if (wrong === 0) { level = Math.min(2, level + 1); m = S.cheer(true); if (level === 2) { m += " Ready for trickier ones? 😎"; S.say(m); } }
         else m = S.cheer(false);
@@ -266,7 +272,7 @@
   S.runGuided = (el, api, gen, n, intro, o = {}) => {
     let pi = 0, level = o.level ?? 1;
     const startProblem = () => {
-      const P = gen(level);
+      const P = gen(level); P.lv = level;
       let si = 0, mistakes = 0;
       const done = [];
       const showStep = () => {
@@ -288,6 +294,7 @@
               $("#ns").onclick = () => { si++; showStep(); };
             } else {
               const cur = el.querySelector(".segs i.cur"); if (cur) cur.className = "on";
+              S.recordAnswer(mistakes === 0, P.lv);
               let m;
               if (mistakes === 0) { level = Math.min(2, level + 1); m = S.cheer(true); } else m = S.cheer(false);
               $("#fb", el).className = "fb good"; $("#fb", el).innerHTML = m;
@@ -419,7 +426,7 @@
     let ti = 0, level = o.level ?? 1;
     const show = () => {
       const raw = items[ti], t = typeof raw === "function" ? raw(level) : raw;
-      let wrong = 0, widget;
+      let wrong = 0, widget; const tLevel = level;
       el.innerHTML = `
         ${ti === 0 && intro ? intro : ""}
         ${S.progHead("Task", ti, items.length, level)}
@@ -443,6 +450,7 @@
         if (ok) {
           $("#chk", el).disabled = true;
           { const cur = el.querySelector(".segs i.cur"); if (cur) cur.className = "on"; }
+          S.recordAnswer(wrong === 0, tLevel);
           let m;
           if (wrong === 0) { level = Math.min(2, level + 1); m = S.cheer(true); } else m = S.cheer(false);
           $("#msg", el).className = "fb good"; $("#msg", el).innerHTML = m;
@@ -493,12 +501,48 @@
   };
 
   /* ---------- state + routing ---------- */
-  let state = { done: {} };
+  let state = { done: {}, tally: {} };
   try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && s.done) state = s; } catch (e) {}
+  state.tally = state.tally || {};
   if (!state.done.fractions) { // migrate v1 progress
     try { const old = JSON.parse(localStorage.getItem("shelly-fractions-v1")); if (old && old.done) state.done.fractions = old.done; } catch (e) {}
   }
-  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} };
+  const saveLocal = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} };
+  const save = () => { saveLocal(); S.onChange(); };
+  S.onChange = () => { try { S.sync && S.sync.touch(); } catch (e) {} }; // tells sync.js something changed
+
+  // One answered question: counts toward the progress worksheet.
+  S.recordAnswer = (firstTry, level) => {
+    const id = cur.lesson && cur.lesson.id; if (!id) return;
+    const t = state.tally[id] || { asked: 0, first: 0, level: 0, last: null };
+    t.asked++; if (firstTry) t.first++; t.level = level; t.last = new Date().toISOString();
+    state.tally[id] = t; state.last = t.last; save();
+  };
+
+  /* ---- snapshot / merge, used by sync.js ---- */
+  const bestKeys = () => { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith("shelly-best-")) o[k.slice(12)] = +localStorage.getItem(k); } } catch (e) {} return o; };
+  const betterOf = (key, a, b) => (key.startsWith("memory") ? ((a && b) ? Math.min(a, b) : (a || b)) : Math.max(a, b)); // memory = fewer moves is better
+  S.snapshot = () => ({ v: 1, done: state.done, tally: state.tally, last: state.last || null, best: bestKeys(), play: ledger() });
+  S.merge = (r) => {
+    if (!r || typeof r !== "object") return;
+    for (const [id, pages] of Object.entries(r.done || {})) {
+      const mine = new Set(state.done[id] || []); (Array.isArray(pages) ? pages : []).forEach((p) => mine.add(p));
+      state.done[id] = [...mine].sort((a, b) => a - b);
+    }
+    for (const [id, t] of Object.entries(r.tally || {})) { const m = state.tally[id]; if (!m || (t.asked || 0) > (m.asked || 0)) state.tally[id] = t; }
+    if (r.last && (!state.last || r.last > state.last)) state.last = r.last;
+    try {
+      for (const [k, v] of Object.entries(r.best || {})) { const mine = +localStorage.getItem("shelly-best-" + k) || 0, b = betterOf(k, mine, +v || 0); if (b !== mine) localStorage.setItem("shelly-best-" + k, String(b)); }
+      const l = ledger(), idx = new Map(l.map((s) => [s.g + "|" + s.b, s]));
+      (r.play || []).forEach((s) => {
+        if (!s || typeof s.b !== "number" || Date.now() - (s.b + 1) * 60000 >= PLAY_WINDOW) return;
+        const m = idx.get(s.g + "|" + s.b);
+        if (m) m.ms = Math.max(m.ms, s.ms); else { const n = { g: s.g, b: s.b, ms: s.ms }; l.push(n); idx.set(s.g + "|" + s.b, n); }
+      });
+      localStorage.setItem(PLAY_KEY, JSON.stringify(l));
+    } catch (e) {}
+    saveLocal();
+  };
   const doneOf = (id) => state.done[id] || [];
   const isDone = (id, p) => doneOf(id).includes(p);
 
@@ -523,6 +567,7 @@
     renderDots();
   }
 
+  S.enterMenu = (little) => enterMenu(little);
   function enterMenu(little) {
     cur = { lesson: null, page: 1 };
     document.body.classList.add("home");
@@ -540,7 +585,7 @@
   function home() {
     enterMenu(false);
     S.say("Hi! I'm Jelly the jellyfish! 💜 Which book shall we open today?");
-    $("#page").innerHTML = `<h1>Pick a book 📚</h1>
+    $("#page").innerHTML = `${S.sync ? S.sync.cardHtml() : ""}<h1>Pick a book 📚</h1>
       <div class="tracks">${Object.entries(TRACKS).map(([id, T]) => {
         const { total, done } = trackProgress(id);
         return `<a class="tcard" href="#/t/${id}"><div class="temoji">${T.emoji}</div>
@@ -556,6 +601,7 @@
       <details class="settings"><summary>⚙️ Settings</summary>
         <div class="voicebox center"><label for="vsel" class="label">🔊 Jelly's voice:</label> <select id="vsel"></select> <button class="btn ghost chip" id="vtest">▶ Test</button></div>
         <p class="center"><button class="btn ghost chip" id="rst">↺ Start from the beginning</button></p></details>`;
+    if (S.sync) S.sync.bindCard($("#page"));
     const fillVoices = () => {
       const sel = $("#vsel"); if (!sel) return;
       const vs = S.voices(), cur_ = S.currentVoice();
@@ -636,6 +682,7 @@
   function route() {
     try { S.sfx && S.sfx.stopBg(); } catch (e) {}
     if (location.hash === "#/reset") { S.reset(); location.replace(location.pathname + location.search + "#/"); return; }
+    if (location.hash.startsWith("#/signin")) return S.sync ? S.sync.signinPage() : home();
     const gm = location.hash.match(/^#\/play\/([a-z0-9]+)/);
     if (gm) return playPage(gm[1]);
     const tm = location.hash.match(/^#\/t\/([a-z]+)/);
@@ -678,10 +725,19 @@
     window.scrollTo(0, 0);
   }
 
-  S.reset = () => {
-    try { localStorage.removeItem(STORE); localStorage.removeItem("shelly-fractions-v1"); localStorage.removeItem(PLAY_KEY); localStorage.removeItem("shelly-play-v1"); } catch (e) {}
-    state = { done: {} };
+  // Remove everything stored on this device for the child (settings like voice/sound stay).
+  S.wipeLocal = () => {
+    try {
+      localStorage.removeItem(STORE); localStorage.removeItem("shelly-fractions-v1"); localStorage.removeItem(PLAY_KEY); localStorage.removeItem("shelly-play-v1");
+      Object.keys(bestKeys()).forEach((k) => localStorage.removeItem("shelly-best-" + k));
+    } catch (e) {}
+    state = { done: {}, tally: {} };
   };
+  S.reset = () => { // clears this device only; a signed-in child's saved row on the server is NOT touched
+    S.wipeLocal();
+    try { S.sync && S.sync.signOut(true); } catch (e) {}
+  };
+  S.refresh = () => route();
 
   S.start = () => {
     S.lessons.sort((a, b) => a.order - b.order);

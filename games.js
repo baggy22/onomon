@@ -2,7 +2,7 @@
 (() => {
   const S = Shelly;
   const getBest = (k, dflt) => { try { const v = localStorage.getItem(k); return v === null ? dflt : +v; } catch (e) { return dflt; } };
-  const setBest = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) {} };
+  const setBest = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) {} try { Shelly.onChange(); } catch (e) {} };
 
 
   /* ---------- tiny synthesised sounds (Web Audio, no files) ---------- */
