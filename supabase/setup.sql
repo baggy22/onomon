@@ -119,3 +119,31 @@ from public.kids k;
 
 revoke all on public.progress_worksheet from anon, authenticated;
 revoke all on public.kid_summary from anon, authenticated;
+
+-- Weekly Workbooks results: one row per child per workbook.
+create or replace view public.workbook_results with (security_invoker = on) as
+select k.username,
+       w.key                                    as workbook,
+       (w.value->>'done')::boolean              as submitted,
+       (w.value->>'score')::int                 as last_score,
+       (w.value->>'best')::int                  as best_score,
+       10                                       as out_of,
+       (w.value->>'tries')::int                 as times_submitted,
+       w.value->>'at'                           as last_submitted
+from public.kids k
+cross join lateral jsonb_each(coalesce(k.state->'wb', '{}'::jsonb)) w;
+
+-- Weekly Workbooks, question by question (latest submission): which were right, and what was typed.
+create or replace view public.workbook_questions with (security_invoker = on) as
+select k.username,
+       w.key                                    as workbook,
+       q.n                                      as question,
+       (w.value->'res'->>(q.n - 1)) = '1'       as correct,
+       w.value->'a'->>(q.n - 1)                 as answer_given
+from public.kids k
+cross join lateral jsonb_each(coalesce(k.state->'wb', '{}'::jsonb)) w
+cross join lateral generate_series(1, 10) as q(n)
+where coalesce((w.value->>'done')::boolean, false);
+
+revoke all on public.workbook_results from anon, authenticated;
+revoke all on public.workbook_questions from anon, authenticated;

@@ -300,3 +300,36 @@ canvas.dash { touch-action: none; -webkit-touch-callout: none; -webkit-user-sele
 .signin { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .signin label { font-weight: 800; color: var(--deep); text-align: center; }
 .numin.txt { width: 260px; font-size: 1.6rem; }
+
+/* ---- Weekly Workbooks: plain, worksheet-style ---- */
+body.wb footer, body.wb #dots { display: none; }
+.wbtools { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.wscore { text-align: center; font-size: 1.5rem; padding: 12px; margin: 8px 0 14px; border-radius: 16px; background: #e3f7ec; color: #2f7a57; font-weight: 800; }
+.wq-list { list-style: none; margin: 10px 0; padding: 0; counter-reset: q; }
+.wq { display: flex; gap: 12px; padding: 14px 10px; border-bottom: 2px dashed #e0d6f3; }
+.wq:last-child { border-bottom: 0; }
+.wqn { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--sea); color: #fff; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.wq.ok .wqn { background: var(--good); } .wq.bad .wqn { background: var(--bad); }
+.wqb { flex: 1; min-width: 0; }
+.wqp { font-size: 1.15rem; line-height: 1.5; }
+.wqv { margin: 8px 0; display: flex; justify-content: center; }
+.wqa { margin: 8px 0 4px; display: flex; justify-content: flex-start; }
+.fin { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+.fin input { width: 64px; font: inherit; font-size: 1.6rem; font-weight: 800; text-align: center; border: 3px solid #cdbdea; border-radius: 12px; padding: 4px; color: var(--ink); background: #fff; }
+.fin input:focus, .numin.wn:focus { outline: none; border-color: var(--shade); }
+.fin i { display: block; width: 76px; border-top: 4px solid var(--deep); border-radius: 2px; }
+.numin.wn { width: 110px; font-size: 1.6rem; padding: 6px; }
+.wopts { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn.wopt.sel { background: var(--sea); color: #fff; box-shadow: 0 4px 0 #6d5aa6; }
+.wres { margin-top: 8px; font-weight: 800; color: #2f7a57; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wq.bad .wres { color: #a5405a; }
+.how { margin-top: 8px; padding: 10px 14px; border-radius: 14px; background: var(--foam); }
+.how[hidden] { display: none; }
+.wshade .pie { width: 150px; height: 150px; }
+@media print {
+  header, .mascot-row, footer, #dots, .bubbles, .wbtools, #print, #check, #blank, .row .btn { display: none !important; }
+  body { background: #fff !important; padding: 0; } .card { box-shadow: none; padding: 0; }
+  .wq { break-inside: avoid; } .fin input, .numin { border-color: #999; }
+}
+.wqv .stack { width: 100%; }
+.wqv .barrow { width: 100%; }

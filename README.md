@@ -25,6 +25,9 @@ Questions adapt: a wrong answer makes the next ones easier and shows a hint, and
 Repo → Settings → Pages → Source: "Deploy from a branch" → `main` / `(root)`.
 After editing files, bump the `?v=` number on the script and CSS tags in `index.html` so browsers fetch the new versions.
 
+## Weekly Workbooks
+Five workbooks of 10 questions (one a day, 50 in all): 1 Understanding Fractions, 2 Common Denominators, 3 Simple Addition, 4 Adding Unlike Fractions, 5 Week Review. The main part is just the questions (no hints); after "Check", each question has a "Show me how" with pies, bars and blocks. Questions are fixed (seeded) so they are the same every time; edit the `gens` lists in `workbook.js` to change a day. Answers and scores save and sync like everything else. Parent views: `workbook_results` and `workbook_questions`.
+
 ## Saving progress (Supabase)
 Children sign in with a nickname and a 4-digit secret number; one row of state per child is stored in Supabase and merged with what is on the device (progress is never lost). The app keeps working offline and syncs when it can.
 

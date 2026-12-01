@@ -27,12 +27,14 @@
     little: { emoji: "🐠", title: "Little Explorers", blurb: "Counting, the number line and adding up to 10. Jelly reads aloud!", say: "Let's play with numbers! Pick a lesson.", sets: [{ group: "little" }] },
     numbers: { emoji: "🐙", title: "Number Adventures", blurb: "Place value, and adding and subtracting big numbers.", say: "Let's work with big numbers! Start with the first set.",
       sets: [{ group: "num", title: "1 · Place value, adding & subtracting" }, { group: "revn", title: "2 · Revision" }] },
+    workbooks: { emoji: "🦑", title: "Weekly Workbooks", blurb: "Five workbooks of 10 questions: one a day for a week.", say: "Time for a workbook! Take your time, answer everything, then press Check.",
+      sets: [{ group: "wb", title: "One workbook a day · 50 questions" }] },
     mult: { emoji: "🦀", title: "Multiplication Masters", blurb: "Equal groups, arrays and the times tables.", say: "Let's become multiplication masters! Start with the first lesson.",
       sets: [{ group: "mul", title: "1 · Multiplication" }, { group: "revm", title: "2 · Revision" }] },
     fractions: { emoji: "🥧", title: "Fraction Adventures", blurb: "Learn what fractions are, then learn to add them.", say: "Let's explore fractions! Start with the first set.",
       sets: [{ group: "learn", title: "1 · Learning about fractions" }, { group: "addf", title: "2 · Adding fractions" }, { group: "revf", title: "3 · Revision" }] },
   };
-  const GROUP_TRACK = { little: "little", learn: "fractions", addf: "fractions", revf: "fractions", num: "numbers", mul: "mult", revm: "mult", revn: "numbers" };
+  const GROUP_TRACK = { little: "little", learn: "fractions", addf: "fractions", revf: "fractions", num: "numbers", mul: "mult", revm: "mult", revn: "numbers", wb: "workbooks" };
   const trackOf = (L) => GROUP_TRACK[L.group] || "fractions";
   S.trackOf = trackOf;
   // Mini-games: unlocked by finishing a lesson (every page done). Direct links always work, so you can test them.
@@ -503,7 +505,7 @@
   /* ---------- state + routing ---------- */
   let state = { done: {}, tally: {} };
   try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && s.done) state = s; } catch (e) {}
-  state.tally = state.tally || {};
+  state.tally = state.tally || {}; state.wb = state.wb || {};
   if (!state.done.fractions) { // migrate v1 progress
     try { const old = JSON.parse(localStorage.getItem("shelly-fractions-v1")); if (old && old.done) state.done.fractions = old.done; } catch (e) {}
   }
@@ -522,7 +524,11 @@
   /* ---- snapshot / merge, used by sync.js ---- */
   const bestKeys = () => { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith("shelly-best-")) o[k.slice(12)] = +localStorage.getItem(k); } } catch (e) {} return o; };
   const betterOf = (key, a, b) => (key.startsWith("memory") ? ((a && b) ? Math.min(a, b) : (a || b)) : Math.max(a, b)); // memory = fewer moves is better
-  S.snapshot = () => ({ v: 1, done: state.done, tally: state.tally, last: state.last || null, best: bestKeys(), play: ledger() });
+  S.wb = { // saved answers and scores for the Weekly Workbooks (synced like everything else)
+    get: (id) => state.wb[id] || null,
+    set: (id, rec) => { rec.upd = new Date().toISOString(); state.wb[id] = rec; save(); },
+  };
+  S.snapshot = () => ({ v: 1, done: state.done, tally: state.tally, wb: state.wb, last: state.last || null, best: bestKeys(), play: ledger() });
   S.merge = (r) => {
     if (!r || typeof r !== "object") return;
     for (const [id, pages] of Object.entries(r.done || {})) {
@@ -530,6 +536,13 @@
       state.done[id] = [...mine].sort((a, b) => a - b);
     }
     for (const [id, t] of Object.entries(r.tally || {})) { const m = state.tally[id]; if (!m || (t.asked || 0) > (m.asked || 0)) state.tally[id] = t; }
+    for (const [id, w] of Object.entries(r.wb || {})) { // newest edit wins; best score and tries never go down
+      const m = state.wb[id];
+      if (!m) { state.wb[id] = w; continue; }
+      const best = Math.max(m.best || 0, w.best || 0), tries = Math.max(m.tries || 0, w.tries || 0);
+      if ((w.upd || "") > (m.upd || "")) state.wb[id] = w;
+      state.wb[id].best = best; state.wb[id].tries = tries;
+    }
     if (r.last && (!state.last || r.last > state.last)) state.last = r.last;
     try {
       for (const [k, v] of Object.entries(r.best || {})) { const mine = +localStorage.getItem("shelly-best-" + k) || 0, b = betterOf(k, mine, +v || 0); if (b !== mine) localStorage.setItem("shelly-best-" + k, String(b)); }
@@ -571,7 +584,7 @@
   function enterMenu(little) {
     cur = { lesson: null, page: 1 };
     document.body.classList.add("home");
-    document.body.classList.toggle("little", !!little);
+    document.body.classList.toggle("little", !!little); document.body.classList.remove("wb");
     try { speechSynthesis.cancel(); } catch (e) {}
     $("#dots").innerHTML = "";
     window.scrollTo(0, 0);
@@ -672,7 +685,7 @@
         <div class="lemoji">${L.emoji}</div>
         <div class="lbody"><b>${i + 1}. ${L.title}</b><span>${L.blurb}</span>
           <div class="meter"><i style="width:${(d / n) * 100}%"></i></div>
-          <small>${d >= n ? "✅ Done — play again" : d ? `${d} of ${n} pages — keep going` : isNext ? "👉 Start here" : `${n} page${n > 1 ? "s" : ""}`}</small></div></a>`;
+          <small>${L.status ? L.status(d >= n, isNext) : d >= n ? "✅ Done — play again" : d ? `${d} of ${n} pages — keep going` : isNext ? "👉 Start here" : `${n} page${n > 1 ? "s" : ""}`}</small></div></a>`;
     };
     $("#page").innerHTML = `<p><a class="backlink" href="#/">← All books</a></p><h1>${T.emoji} ${T.title}</h1>` +
       T.sets.map((s) => {
@@ -722,6 +735,7 @@
       },
     };
     let loading = true;
+    document.body.classList.toggle("wb", L.kind === "workbook");
     L.pages[p - 1](el, api);
     loading = false;
     S.initProg(el);
@@ -735,7 +749,7 @@
       localStorage.removeItem(STORE); localStorage.removeItem("shelly-fractions-v1"); localStorage.removeItem(PLAY_KEY); localStorage.removeItem("shelly-play-v1");
       Object.keys(bestKeys()).forEach((k) => localStorage.removeItem("shelly-best-" + k));
     } catch (e) {}
-    state = { done: {}, tally: {} };
+    state = { done: {}, tally: {}, wb: {} };
   };
   S.reset = () => { // clears this device only; a signed-in child's saved row on the server is NOT touched
     S.wipeLocal();
