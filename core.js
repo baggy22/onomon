@@ -27,8 +27,6 @@
     little: { emoji: "🐠", title: "Little Explorers", blurb: "Counting, the number line and adding up to 10. Jelly reads aloud!", say: "Let's play with numbers! Pick a lesson.", sets: [{ group: "little" }] },
     numbers: { emoji: "🐙", title: "Number Adventures", blurb: "Place value, and adding and subtracting big numbers.", say: "Let's work with big numbers! Start with the first set.",
       sets: [{ group: "num", title: "1 · Place value, adding & subtracting" }, { group: "revn", title: "2 · Revision" }] },
-    workbooks: { emoji: "🦑", title: "Weekly Workbooks", blurb: "Five workbooks of 10 questions: one a day for a week.", say: "Time for a workbook! Take your time, answer everything, then press Check.",
-      sets: [{ group: "wb", title: "One workbook a day · 50 questions" }] },
     mult: { emoji: "🦀", title: "Multiplication Masters", blurb: "Equal groups, arrays and the times tables.", say: "Let's become multiplication masters! Start with the first lesson.",
       sets: [{ group: "mul", title: "1 · Multiplication" }, { group: "revm", title: "2 · Revision" }] },
     fractions: { emoji: "🥧", title: "Fraction Adventures", blurb: "Learn what fractions are, then learn to add them.", say: "Let's explore fractions! Start with the first set.",
@@ -595,6 +593,19 @@
     return { total, done };
   };
 
+  // Weekly Workbooks get their own section on the first screen (not a book): one tile per day.
+  function workbookSection() {
+    const wbs = S.lessons.filter((l) => l.group === "wb");
+    if (!wbs.length) return "";
+    const done = wbs.filter((l) => doneOf(l.id).length >= l.pages.length).length;
+    return `<div class="wbsec"><h1>📓 Weekly Workbooks</h1>
+      <p class="center label">One workbook a day · 50 questions this week · <b>${done} of ${wbs.length} done</b></p>
+      <div class="wbrow">${wbs.map((l, i) => {
+        const fin = doneOf(l.id).length >= l.pages.length;
+        return `<a class="wbtile ${fin ? "done" : ""}" href="#/${l.id}/1"><span class="wbday">Day ${l.day || i + 1}</span><span class="wbemoji">${l.emoji}</span><b>${l.short || l.title}</b><small>${l.status ? l.status() : ""}</small></a>`;
+      }).join("")}</div></div>`;
+  }
+
   function home() {
     enterMenu(false);
     const hello = S.sync && S.sync.takeHello && S.sync.takeHello();
@@ -608,6 +619,7 @@
           <div class="meter"><i style="width:${total ? (done / total) * 100 : 0}%"></i></div>
           <small>${done ? `${done} of ${total} pages done` : "Start here"}</small></div></a>`;
       }).join("")}</div>
+      ${workbookSection()}
       <h2 class="setname">🎮 Game Corner</h2>
       ${lessonsDone() > 0
         ? `<div class="gamerow">${S.games.map((g) => `<a class="gcard" href="#/play/${g.id}"><span>${g.emoji}</span><b>${g.title}</b>

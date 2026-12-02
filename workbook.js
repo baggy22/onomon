@@ -214,12 +214,12 @@
 
     const draw = () => {
       S.say(results ? "Here are your results! Tap “Show me how” to see any answer with pictures. 💜" : "Take your time. Answer all 10, then press Check. 💜");
-      el.innerHTML = `<p class="wbtools"><a class="backlink" href="#/t/workbooks">← All workbooks</a> <button type="button" class="btn ghost chip" id="print">🖨️ Print</button></p>
+      el.innerHTML = `<p class="wbtools"><a class="backlink" href="#/">← Back home</a> <button type="button" class="btn ghost chip" id="print">🖨️ Print</button></p>
         <h1>${b.emoji} Day ${b.day} · ${b.title}</h1>
         ${results ? `<div class="wscore">⭐ You got <b>${rec.score} / ${qs.length}</b>${rec.best > rec.score ? ` · best so far ${rec.best}` : ""}</div>` : `<p class="center">10 questions. Answer them all, then press <b>Check</b>.</p>`}
         <ol class="wq-list">${qs.map(qHtml).join("")}</ol>
         ${results
-          ? `<div class="row"><button class="btn" id="again">🔁 Try again</button><a class="btn ghost" href="#/t/workbooks">📚 All workbooks</a></div>`
+          ? `<div class="row"><button class="btn" id="again">🔁 Try again</button><a class="btn ghost" href="#/">🏠 Back home</a></div>`
           : `<div class="row"><button class="btn" id="check">✅ Check my answers</button></div><p class="center label" id="blank"></p>`}`;
       // pie questions need a widget (or a plain pie when marked)
       el.querySelectorAll(".wshade").forEach((host) => {
@@ -262,7 +262,7 @@
   }
 
   BOOKS.forEach((b, k) => S.add({
-    id: b.id, group: "wb", kind: "workbook", order: 60 + k, emoji: b.emoji, title: `Day ${b.day} · ${b.title}`, blurb: b.blurb, badge: "Workbook Whiz",
+    id: b.id, group: "wb", kind: "workbook", order: 60 + k, day: b.day, short: b.title, emoji: b.emoji, title: `Day ${b.day} · ${b.title}`, blurb: b.blurb, badge: "Workbook Whiz",
     status: () => { const r = S.wb.get(b.id); return r && r.done ? `✅ ${r.score}/10${r.best > r.score ? ` (best ${r.best})` : ""} · tap to review` : r && (r.a || []).some(Boolean) ? "✏️ In progress" : "10 questions"; },
     pages: [(el, api) => render(el, api, b)],
   }));
